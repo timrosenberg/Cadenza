@@ -63,7 +63,28 @@ queue.
 > NSToolbar layout (items dumped into overflow), and `.automatic` placement
 > there silently drops the whole toolbar. Keep all items on the split view.
 
+> Toolbar gotcha: macOS 27 masks each toolbar item to a glass capsule when the
+> window is composited. Content drawn outside an item's own bounds (an
+> `.offset` overlay, for example) disappears on screen, while view frames,
+> `visibleRect`, and `cacheDisplay` snapshots all still report it as visible.
+> Only a real window capture shows the loss (#170).
+
 ## Sidebar (`NavigationSplitView`) ✅
+
+- **Sync status line (#170):** a small spinner and one line of text pinned below
+  the list while a library sync runs. It is a bottom safe-area inset, so the
+  list's scroll range grows with it and the last playlist stays reachable. When
+  nothing is running it is absent and reserves no space. The sidebar is always
+  visible, so the line shows on every page.
+  - "Connecting…" while reaching the server, before saved data is known
+  - "Scanning server…" during a server-side scan
+  - "Loading songs…", then the climbing "N songs loaded", on a first sync
+  - "Updating library…" when starting from saved data, and during the full
+    reconcile that follows the song load. The saved count is never shown as
+    progress.
+
+  `LibrarySyncStatus.current(connection:library:)` is the single source. A
+  Settings **Test Connection** is not a sync and does not show here.
 
 Grouped like iTunes, using `Section`s and SF Symbols:
 
@@ -301,14 +322,8 @@ selections does not clear downstream selections.
   internal whitespace visually balanced while preserving the previous 16pt
   total inset and therefore the transport, LCD, and trailing-item positions
   (#134).
-- A compact "Loading songs…" / "N songs loaded" pill (`LibraryLoadingStatus`,
-  wrapping `SongsLoadingProgress`) appears between the transport cluster and
-  LCD whenever `LibraryModel.songsAreLoading` is true. It is drawn as a
-  fixed-width leading overlay outside `NowPlayingDisplay`'s measured bounds,
-  leaving the LCD as the sole centered principal item; appearing or
-  disappearing therefore cannot move the transport or LCD. The app-wide load
-  state keeps the status correct on every page, and no space remains reserved
-  when loading finishes (#102).
+- The toolbar carries no sync or loading status. That lives at the bottom of
+  the sidebar (#170; see the Sidebar section).
 
 ## MenuBarExtra Now Playing panel ✅
 
