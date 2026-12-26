@@ -61,6 +61,11 @@ final class ConnectionModel {
         }
     }
 
+    /// Separate from `state`, which a Settings form test also drives and which
+    /// reads `.connected` before the library load has started (#170).
+    private var syncTracker = SyncPhaseTracker()
+    var syncPhase: SyncPhase? { syncTracker.phase }
+
     // Editable form fields (bound by the Settings UI).
     var serverAddress: String = ""
     var username: String = ""
@@ -137,28 +142,6 @@ final class ConnectionModel {
         return ServerCredentials(baseURL: url, username: username, secret: secret, authMethod: authMethod)
     }
 
-    /// Normalize a user-entered server address into a clean API base URL:
-    /// assume `https://` when no scheme is given, and drop query/fragment, any
-    /// trailing slash, and Navidrome's `/app` web-UI suffix (a common
-    /// copy-from-browser mistake that would make requests 404). A legitimate
-    /// reverse-proxy subpath (e.g. `/navidrome`) is preserved.
-    static func normalizedBaseURL(from raw: String) -> URL? {
-        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        if !text.contains("://") { text = "https://" + text }
-        guard var comps = URLComponents(string: text), comps.scheme != nil, comps.host != nil else {
-            return nil
-        }
-        comps.query = nil
-        comps.fragment = nil
-        var path = comps.path
-        while path.hasSuffix("/") { path.removeLast() }
-        if path.hasSuffix("/app") { path.removeLast("/app".count) }
-        while path.hasSuffix("/") { path.removeLast() }
-        comps.path = path
-        return comps.url
-    }
-
     /// Verify the current form against the server without persisting.
     func testConnection() async {
         // A form test must not abandon a persisted connection's native probe
@@ -174,6 +157,8 @@ final class ConnectionModel {
     func saveAndConnect() async {
         connectionGeneration += 1
         let generation = connectionGeneration
+        let sync = syncTracker.begin(.connecting)
+        defer { syncTracker.update(nil, owner: sync) }
         settleNativeFeatures(.checking)
         guard let (candidate, info) = await verifyForm(generation: generation),
               generation == connectionGeneration else {
@@ -233,12 +218,15 @@ final class ConnectionModel {
         let generation = connectionGeneration
         settleNativeFeatures(.checking)
         guard let candidate = credentials.load() else {
+            syncTracker.cancel()
             await invalidateLibrary()
             guard generation == connectionGeneration else { return }
             settleNativeFeatures(.unavailable)
             state = .unconfigured
             return
         }
+        let sync = syncTracker.begin(.connecting)
+        defer { syncTracker.update(nil, owner: sync) }
         state = .connecting
         do {
             let info = try await client.testConnection(candidate)
@@ -282,6 +270,7 @@ final class ConnectionModel {
 
     func disconnect() async {
         connectionGeneration += 1
+        syncTracker.cancel()
         settleNativeFeatures(.unknown)
         try? credentials.clear()
         await invalidateLibrary()
@@ -301,6 +290,8 @@ final class ConnectionModel {
     func startLibraryScan() async {
         let generation = connectionGeneration
         guard let candidate = credentials.load() else { return }
+        let sync = syncTracker.begin(.scanning)
+        defer { syncTracker.update(nil, owner: sync) }
         scanMessage = "Requesting scan…"
         do {
             var status = try await client.object(.startScan, using: candidate, as: ScanStatus.self)
@@ -320,6 +311,7 @@ final class ConnectionModel {
             guard generation == connectionGeneration, credentials.load() == candidate else { return }
             let count = status.count.map { " — \($0) items" } ?? ""
             scanMessage = (status.scanning ? "Scanning" : "Scan finished") + count
+            syncTracker.update(.reloadingAfterScan, owner: sync)
             await invalidateLibrary()
             guard generation == connectionGeneration else { return }
             await libraryRescanHandler?(candidate)
@@ -334,5 +326,29 @@ final class ConnectionModel {
         defaults.set(transcodeEnabled, forKey: "transcodeEnabled")
         defaults.set(transcodeFormat, forKey: "transcodeFormat")
         defaults.set(transcodeMaxBitRate, forKey: "transcodeMaxBitRate")
+    }
+}
+
+extension ConnectionModel {
+    /// Normalize a user-entered server address into a clean API base URL:
+    /// assume `https://` when no scheme is given, and drop query/fragment, any
+    /// trailing slash, and Navidrome's `/app` web-UI suffix (a common
+    /// copy-from-browser mistake that would make requests 404). A legitimate
+    /// reverse-proxy subpath (e.g. `/navidrome`) is preserved.
+    static func normalizedBaseURL(from raw: String) -> URL? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if !text.contains("://") { text = "https://" + text }
+        guard var comps = URLComponents(string: text), comps.scheme != nil, comps.host != nil else {
+            return nil
+        }
+        comps.query = nil
+        comps.fragment = nil
+        var path = comps.path
+        while path.hasSuffix("/") { path.removeLast() }
+        if path.hasSuffix("/app") { path.removeLast("/app".count) }
+        while path.hasSuffix("/") { path.removeLast() }
+        comps.path = path
+        return comps.url
     }
 }
