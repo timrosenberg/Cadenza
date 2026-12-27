@@ -201,9 +201,14 @@ final class AppModel {
     /// credentials live in an ephemeral in-memory store instead of the
     /// Keychain, so a run against a throwaway server can never disturb the
     /// real primary-server item. See docs/08-testing.md.
-    private static func makeCredentialStore() -> CredentialStore {
+    static func makeCredentialStore() -> CredentialStore {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
+        // Hosting the unit tests: never look up the real saved login, or the
+        // app would connect to the real server during every test run.
+        if env["XCTestConfigurationFilePath"] != nil {
+            return InMemoryCredentialStore()
+        }
         // Fresh-start variant: empty in-memory store, so a demo recording can
         // walk the real onboarding/connect flow against a throwaway server.
         if env["HYDROPHONE_SCREENSHOT_FRESH"] == "1" {

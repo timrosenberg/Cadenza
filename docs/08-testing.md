@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 271 test cases; 287 executions including parameters)
+## Current suite (Swift Testing, 272 test cases; 288 executions including parameters)
 
 One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
 adding a test: it guards against data loss, a playback or sync failure, a leaked
@@ -116,9 +116,10 @@ item even when it fails. **Never run a test against `app.hydrophone.credentials`
 that is the saved login. A second test checks that the app still uses that name,
 without touching the Keychain.
 
-The app is the test host, so it starts up during every test run and looks for the
-saved login. Set `TEST_RUNNER_HYDROPHONE_SCREENSHOT_FRESH=1` when running
-`xcodebuild` to make the host start with an empty in-memory login instead.
+The app is the test host, so it starts up during every test run. Debug builds
+notice this and start with an empty in-memory login, so the host never looks up
+the saved login or connects to the real server (#196). A third test checks this.
+The live tests are not affected: they build their own login from the environment.
 
 `FlacStreamingTests` streams a generated FLAC file through the real decoder in
 small chunks. It checks that decoding does not stop partway. It also checks that
