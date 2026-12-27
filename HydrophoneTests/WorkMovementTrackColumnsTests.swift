@@ -201,34 +201,4 @@ struct WorkMovementTrackColumnsTests {
         #expect(WorkMovementTitle.titleForRow(song: underHeader, workHeaderGroupingActive: false)
                 == underHeader.title)
     }
-
-    @Test func workHeaderGroupingActiveTracksAlbumWorkCountAndHeaderWithdrawal() {
-        let tracks = [
-            Song(id: "a", title: "Sonata I. Allegro", work: "Sonata"),
-            Song(id: "b", title: "Sonata II. Adagio", work: "Sonata"),
-            Song(id: "c", title: "Bagatelle", work: "Bagatelle")
-        ]
-        let table = MusicTrackTable(
-            tracks: tracks,
-            columns: [.title],
-            discHeaders: [:],
-            selection: .constant([]),
-            isFavorite: { _ in false },
-            onPlay: { _, _ in },
-            onPlayNext: { _ in },
-            onToggleFavorite: { _ in },
-            makeMenu: { _, _ in nil }
-        )
-        let coordinator = table.makeCoordinator()
-        coordinator.rebuild()
-        #expect(coordinator.workHeaderGroupingActive)
-
-        // Descending "number" sort withdraws headers (only nil-sort or
-        // ascending "number" keeps them) — grouping goes inactive.
-        let descendingTable = NSTableView()
-        descendingTable.sortDescriptors = [NSSortDescriptor(key: "number", ascending: false)]
-        coordinator.table = descendingTable
-        coordinator.tableView(descendingTable, sortDescriptorsDidChange: [])
-        #expect(!coordinator.workHeaderGroupingActive)
-    }
 }

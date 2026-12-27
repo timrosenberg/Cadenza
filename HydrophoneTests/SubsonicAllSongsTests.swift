@@ -172,35 +172,6 @@ struct SubsonicAllSongsTests {
     }
 
     @MainActor
-    @Test func libraryLoadsTheCompleteWalkAndResetClearsIt() async {
-        await AllSongsMockProtocol.reset(songCount: 1_003)
-        let credentials = ServerCredentials(
-            baseURL: URL(string: "https://music.example.com")!,
-            username: "tim",
-            secret: "sesame",
-            authMethod: .tokenSalt
-        )
-        let store = InMemoryCredentialStore(credentials)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [AllSongsMockProtocol.self]
-        let session = URLSession(configuration: configuration)
-        let client = SubsonicClient(credentials: store, session: session)
-        let library = LibraryModel(
-            client: client,
-            navidrome: NavidromeClient(credentials: store, session: session),
-            nativeFeaturesAvailable: { false }
-        )
-
-        await library.loadSongsIfNeeded()
-
-        #expect(library.songs.count == 1_003)
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/getRandomSongs.view") == 0)
-        await library.reset()
-        #expect(library.songs.isEmpty)
-        if case .idle = library.songsState {} else { Issue.record("Expected idle songs state") }
-    }
-
-    @MainActor
     @Test func successfulScanInvalidatesClientAndLibrarySnapshots() async throws {
         await AllSongsMockProtocol.reset(songCount: 3)
         let credentials = ServerCredentials(

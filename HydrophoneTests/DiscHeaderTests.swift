@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 import Foundation
 @testable import Hydrophone
@@ -78,6 +79,7 @@ struct DiscHeaderTests {
                          .header("Disc 2 · The Ring", work: "The Ring"), .track(1)])
     }
 
+    /// Issue #120: one distinct Work is enough to trigger grouping.
     @Test func singleWorkSingleDiscStillGetsAWorkHeader() {
         let tracks = [
             song("a", disc: 1, track: 1, work: "Winterreise"),
@@ -85,6 +87,31 @@ struct DiscHeaderTests {
         ]
         let rows = TrackTableRow.build(tracks: tracks, headers: [:])
         #expect(rows == [.header("Winterreise", work: "Winterreise"), .track(0), .track(1)])
+
+        // One tagged track among untagged ones also gets its header, plus the
+        // spacer marking where its run ends.
+        let stray = [song("a", disc: 1, track: 1),
+                     song("b", disc: 1, track: 2, work: "Work A"),
+                     song("c", disc: 1, track: 3)]
+        #expect(TrackTableRow.build(tracks: stray, headers: [:]) == [
+            .track(0), .header("Work A", work: "Work A"), .track(1), .spacer, .track(2)
+        ])
+
+        // The Title column's movement text has its own gate, which had the same bug.
+        let coordinator = MusicTrackTable(
+            tracks: tracks, columns: [.title], discHeaders: [:], selection: .constant([]),
+            isFavorite: { _ in false }, onPlay: { _, _ in }, onPlayNext: { _ in },
+            onToggleFavorite: { _ in }, makeMenu: { _, _ in nil }
+        ).makeCoordinator()
+        coordinator.rebuild()
+        #expect(coordinator.workHeaderGroupingActive)
+
+        // Any sort but ascending track order withdraws the headers.
+        let table = NSTableView()
+        table.sortDescriptors = [NSSortDescriptor(key: "number", ascending: false)]
+        coordinator.table = table
+        coordinator.tableView(table, sortDescriptorsDidChange: [])
+        #expect(!coordinator.workHeaderGroupingActive)
     }
 
     @Test func repeatedWorkGetsAHeaderForEachContiguousRun() {
@@ -147,19 +174,6 @@ struct DiscHeaderTests {
                       song("c", disc: 1, track: 3)]
         let rows = TrackTableRow.build(tracks: tracks, headers: [:])
         #expect(rows == [.track(0), .track(1), .track(2)])
-    }
-
-    @Test func singleStrayWorkAmongUntaggedTracksStillGetsBoundarySpacers() {
-        // Issue #120: even one distinct Work is enough to trigger grouping
-        // now, so a lone tagged track surrounded by untagged ones gets both
-        // its own header and the spacer marking where the run ends.
-        let tracks = [song("a", disc: 1, track: 1),
-                      song("b", disc: 1, track: 2, work: "Work A"),
-                      song("c", disc: 1, track: 3)]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.track(0),
-                         .header("Work A", work: "Work A"), .track(1),
-                         .spacer, .track(2)])
     }
 
     @Test func albumDecodesDiscTitles() throws {

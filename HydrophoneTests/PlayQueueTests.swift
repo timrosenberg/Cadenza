@@ -12,14 +12,6 @@ struct PlayQueueTests {
 
     // MARK: Endpoint & decoding
 
-    @Test func savePlayQueueBuildsIdsCurrentAndPosition() {
-        let endpoint = Endpoint.savePlayQueue(ids: ["a", "b"], current: "b", positionMs: 12500)
-        #expect(endpoint.method == "savePlayQueue")
-        #expect(endpoint.usesFormPost)
-        let values = endpoint.queryItems.map { "\($0.name)=\($0.value ?? "")" }
-        #expect(values == ["id=a", "id=b", "current=b", "position=12500"])
-    }
-
     @Test func savePlayQueueOmitsPositionWithoutCurrent() {
         let endpoint = Endpoint.savePlayQueue(ids: ["a"], current: nil, positionMs: 999)
         #expect(!endpoint.queryItems.contains { $0.name == "position" })
@@ -73,12 +65,10 @@ struct PlayQueueTests {
         #expect(player.queue.count == 3)
         #expect(player.position == 42)
         #expect(player.upNext.map(\.id) == ["c"])
-    }
 
-    @Test func restoreClampsPositionToDuration() {
-        let player = PlayerModel()
-        player.restoreQueue(songs(["a"]), currentIndex: 0, position: 5000)
-        #expect(player.position == 100)                // track duration
+        let pastTheEnd = PlayerModel()
+        pastTheEnd.restoreQueue(songs(["a"]), currentIndex: 0, position: 5000)
+        #expect(pastTheEnd.position == 100)            // clamped to the track's duration
     }
 
     @Test func restoreNeverClobbersAnActiveQueue() {

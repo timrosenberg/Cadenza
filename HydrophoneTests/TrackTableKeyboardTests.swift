@@ -33,7 +33,7 @@ struct TrackTableKeyboardTests {
         )!
     }
 
-    @Test func spaceInvokesOnlyThePlaybackCallback() {
+    @Test func spaceAndReturnKeepSeparateRoutes() {
         let table = InnerTableView()
         var returnCount = 0
         var spaceCount = 0
@@ -44,20 +44,11 @@ struct TrackTableKeyboardTests {
 
         #expect(spaceCount == 1)
         #expect(returnCount == 0)
-    }
 
-    @Test(arguments: [UInt16(36), UInt16(76)])
-    func returnAndEnterKeepTheirExistingRoute(code: UInt16) {
-        let table = InnerTableView()
-        var returnCount = 0
-        var spaceCount = 0
-        table.onReturn = { returnCount += 1 }
-        table.onSpace = { spaceCount += 1 }
-
-        table.keyDown(with: keyEvent(code: code, characters: "\r"))
-
-        #expect(returnCount == 1)
-        #expect(spaceCount == 0)
+        table.keyDown(with: keyEvent(code: 36, characters: "\r")) // Return
+        table.keyDown(with: keyEvent(code: 76, characters: "\r")) // Enter
+        #expect(returnCount == 2)
+        #expect(spaceCount == 1)
     }
 
     @Test(arguments: [false, true])

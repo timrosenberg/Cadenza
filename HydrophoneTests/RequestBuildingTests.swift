@@ -32,11 +32,12 @@ struct RequestBuildingTests {
 
     @Test func streamURLAppliesTranscodingParams() async throws {
         let url = try await client(method: .tokenSalt)
-            .streamURL(songId: "s1", format: "opus", maxBitRate: 192)
+            .streamURL(songId: "s1", format: "opus", maxBitRate: 192, timeOffset: 42)
         let items = Dictionary(uniqueKeysWithValues:
             (URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems ?? []).map { ($0.name, $0.value) })
         #expect(items["format"] == "opus")
         #expect(items["maxBitRate"] == "192")
+        #expect(items["timeOffset"] == "42") // seeking within a transcoded stream
     }
 
     @Test func coverArtURLUsesApiKeyAuth() async throws {

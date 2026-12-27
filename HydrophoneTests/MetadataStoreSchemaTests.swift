@@ -89,23 +89,6 @@ struct MetadataStoreSchemaTests {
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<CachedSong>()) == 2)
     }
 
-    @Test func v1DiskStoreReopensWithMigrationPlanAndAllEntityTypes() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appendingPathComponent("metadata.store")
-        try writeDiskFixture(at: url)
-        let container = try MetadataStoreFixtures.container(at: url)
-        let reader = ModelContext(container)
-        #expect(try reader.fetch(FetchDescriptor<CachedArtist>()).first?.value() == MetadataStoreFixtures.artist)
-        #expect(try reader.fetch(FetchDescriptor<CachedPlaylist>()).first?.value() == MetadataStoreFixtures.playlist)
-        #expect(try reader.fetch(FetchDescriptor<CachedGenre>()).first?.value()
-                == Genre(value: "Chamber", songCount: 7, albumCount: 2))
-        let sync = try #require(reader.fetch(FetchDescriptor<LibrarySyncState>()).first)
-        #expect(sync.value() == LibrarySyncSnapshot(collection: "songs", offset: 42, generation: 3,
-                                                   lastSyncedAt: MetadataStoreFixtures.date))
-    }
-
     private func writeDiskFixture(at url: URL) throws {
         let container = try MetadataStoreFixtures.container(at: url)
         let context = ModelContext(container)

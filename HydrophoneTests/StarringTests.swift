@@ -37,10 +37,7 @@ struct StarringTests {
         // The write failed and the reconciling reload failed too — the
         // optimistic override must not survive as pretend-truth.
         #expect(!library.isStarred(song))
-    }
 
-    @Test func refusedAlbumStarRollsBack() async {
-        let library = offlineLibrary()
         await library.setAlbumStarred(true, albumId: "a1")
         #expect(!library.isStarred(album: Album(id: "a1", name: "A")))
     }

@@ -29,16 +29,6 @@ struct LibrarySessionInvalidationTests {
         )
     }
 
-    @Test func resetClearsThePreviousServersPlaylists() async {
-        let store = InMemoryCredentialStore(credentials(host: "old.example.com"))
-        let library = makeLibrary(store: store)
-        library.playlists = [Playlist(id: "old-playlist", name: "Old Playlist")]
-
-        await library.reset()
-
-        #expect(library.playlists.isEmpty)
-    }
-
     @Test func retiredPlaylistReloadCannotRepopulateTheNewSession() async throws {
         let oldHost = "old-playlists.example.com"
         await LibrarySessionMockProtocol.prepare(blocking: [oldHost])

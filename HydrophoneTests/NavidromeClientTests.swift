@@ -104,12 +104,6 @@ struct NavidromeClientTests {
         #expect(!String(data: body, encoding: .utf8)!.isEmpty)
     }
 
-    @Test func loginThrowsForAPIKeyAuth() async {
-        await #expect(throws: NavidromeError.apiKeyAuthUnsupported) {
-            try await self.client(authMethod: .apiKey).login()
-        }
-    }
-
     @Test func apiRequestAttachesBearerTokenAndQueryItems() async throws {
         let creds = ServerCredentials(baseURL: URL(string: "https://music.example.com")!,
                                       username: "tim", secret: "sesame", authMethod: .tokenSalt)

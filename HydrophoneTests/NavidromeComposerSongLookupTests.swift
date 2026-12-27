@@ -103,18 +103,8 @@ extension NavidromeClientNetworkTests {
         #expect(brahmsSongs.map(\.id) == ["joint-song"])
         let claraSongs = try await client.songs(byComposerId: "c-clara")
         #expect(claraSongs.map(\.id) == ["joint-song"]) // same song, the other joint-credit id
-    }
-
-    @Test func songsByComposerIdExcludesNonMatchingAndUncreditedSongs() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let songs = try await client.songs(byComposerId: "c-beethoven")
-        #expect(songs.map(\.id) == ["beethoven-song"])
-
-        let noMatches = try await client.songs(byComposerId: "c-nobody")
-        #expect(noMatches.isEmpty)
+        #expect(try await client.songs(byComposerId: "c-beethoven").map(\.id) == ["beethoven-song"])
+        #expect(try await client.songs(byComposerId: "c-nobody").isEmpty)
     }
 
     @Test func songsByComposerIdDoesNotRefetchTheSongIndex() async throws {
@@ -183,6 +173,10 @@ extension NavidromeClientNetworkTests {
         #expect(info["no-composer-song"] == nil)
         #expect(info["does-not-exist"] == nil)
         #expect(info.count == 2)
+
+        // Bit depth joins the same way. A missing or zero depth is absent.
+        let depthIDs = ["beethoven-song", "schubert-song", "joint-song", "single-movement-song", "does-not-exist"]
+        #expect(try await client.bitDepths(forSongIds: depthIDs) == ["beethoven-song": 24, "schubert-song": 16])
     }
 
     @Test func workInfoForSongIdsDoesNotRefetchTheSongIndex() async throws {
@@ -208,23 +202,6 @@ extension NavidromeClientNetworkTests {
         // No network call at all — not even to build the song index.
         let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
         #expect(songCallCount == 0)
-    }
-
-    @Test func bitDepthsForSongIdsJoinsMultipleSongsInOneBatch() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let ids = ["beethoven-song", "schubert-song", "joint-song", "single-movement-song", "does-not-exist"]
-        let depths = try await client.bitDepths(forSongIds: ids)
-
-        #expect(depths["beethoven-song"] == 24)
-        #expect(depths["schubert-song"] == 16)
-        // No bitDepth key, a zero bitDepth, and an unknown id: all absent.
-        #expect(depths["joint-song"] == nil)
-        #expect(depths["single-movement-song"] == nil)
-        #expect(depths["does-not-exist"] == nil)
-        #expect(depths.count == 2)
     }
 
     @Test func bitDepthsForSongIdsDoesNotRefetchTheSongIndex() async throws {

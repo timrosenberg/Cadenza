@@ -3,7 +3,7 @@ import Foundation
 import AudioToolbox
 @testable import Hydrophone
 
-/// Transcoding-preference resolution and seek (timeOffset) URL plumbing.
+/// Transcoding-preference resolution and decoder file-type hints.
 /// See docs/03-playback-engine.md, docs/08-testing.md.
 struct PlaybackConfigTests {
     private func defaults() -> UserDefaults {
@@ -22,30 +22,16 @@ struct PlaybackConfigTests {
     @Test func transcodeEnabledUsesConfiguredValues() {
         let store = defaults()
         store.set(true, forKey: "transcodeEnabled")
+        // Nothing chosen yet: fall back to a format every server can produce.
+        let fallback = TranscodePrefs.current(store)
+        #expect(fallback.format == "mp3")
+        #expect(fallback.maxBitRate == 320)
+
         store.set("opus", forKey: "transcodeFormat")
         store.set(192, forKey: "transcodeMaxBitRate")
         let prefs = TranscodePrefs.current(store)
         #expect(prefs.format == "opus")
         #expect(prefs.maxBitRate == 192)
-    }
-
-    @Test func transcodeEnabledFallsBackToDefaults() {
-        let store = defaults()
-        store.set(true, forKey: "transcodeEnabled")
-        let prefs = TranscodePrefs.current(store)
-        #expect(prefs.format == "mp3")
-        #expect(prefs.maxBitRate == 320)
-    }
-
-    @Test func streamURLIncludesTimeOffsetForSeek() async throws {
-        let creds = ServerCredentials(
-            baseURL: URL(string: "https://music.example.com")!,
-            username: "thijs", secret: "sesame", authMethod: .tokenSalt)
-        let client = SubsonicClient(credentials: InMemoryCredentialStore(creds))
-        let url = try await client.streamURL(songId: "s1", timeOffset: 42)
-        let items = Dictionary(uniqueKeysWithValues:
-            (URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems ?? []).map { ($0.name, $0.value) })
-        #expect(items["timeOffset"] == "42")
     }
 
     @Test func fileTypeHintMapsKnownSuffixes() {

@@ -65,13 +65,11 @@ struct WorkHeaderDoubleClickTests {
         #expect(coordinator.work(atRow: 1) == nil)
         #expect(coordinator.trackIndex(atRow: 1) == 0)
         #expect(coordinator.work(atRow: 3) == "Schwanengesang")
-    }
 
-    @Test func discHeaderRowHasNoWorkIdentity() {
-        let tracks = [song("a", disc: 1, track: 1), song("b", disc: 2, track: 1)]
-        let coordinator = coordinator(tracks: tracks)
-        #expect(coordinator.work(atRow: 0) == nil)
-        #expect(coordinator.trackIndex(atRow: 0) == nil)
+        // A disc header is not a work: double-clicking it must play nothing.
+        let discs = self.coordinator(tracks: [song("a", disc: 1, track: 1), song("b", disc: 2, track: 1)])
+        #expect(discs.work(atRow: 0) == nil)
+        #expect(discs.trackIndex(atRow: 0) == nil)
     }
 
     @Test func multiDiscWorkHeaderStillResolvesTheFoldedInWork() {

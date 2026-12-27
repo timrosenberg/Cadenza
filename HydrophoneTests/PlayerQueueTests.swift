@@ -10,14 +10,6 @@ struct PlayerQueueTests {
         ids.map { Song(id: $0, title: "Title \($0)", duration: 100) }
     }
 
-    @Test func playSetsCurrentTrackAndState() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 1)
-        #expect(player.currentTrack?.id == "2")
-        #expect(player.isPlaying)
-        #expect(player.duration == 100)
-    }
-
     @Test func nextAdvancesAndStopsAtEnd() {
         let player = PlayerModel()
         player.play(tracks: songs(["1", "2"]), startAt: 0)
@@ -57,6 +49,9 @@ struct PlayerQueueTests {
     @Test func manualStartAndGaplessAdvanceAgreeOnCurrentState() {
         let direct = PlayerModel()
         direct.play(tracks: songs(["1", "2"]), startAt: 1)
+        #expect(direct.currentTrack?.id == "2")
+        #expect(direct.isPlaying)
+        #expect(direct.duration == 100)
 
         let gapless = PlayerModel()
         gapless.play(tracks: songs(["1", "2"]), startAt: 0)

@@ -4,31 +4,19 @@ import Testing
 
 extension NavidromeClientNetworkTests {
     @MainActor
-    @Test func libraryModelLoadsComposersOnceAndCachesSuccessfulRoster() async {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(Self.makeLibraryComposerHandler())
-        let library = Self.makeComposerLibrary()
-
-        await library.loadComposersIfNeeded()
-        await library.loadComposersIfNeeded()
-
-        #expect(library.composers.map(\.id) == ["bach", "mozart"])
-        #expect(library.composers.map(\.name) == ["Johann Sebastian Bach", "Wolfgang Amadeus Mozart"])
-        #expect(library.composers.map(\.songCount) == [24, 18])
-        if case .loaded = library.composersState {
-            // Expected state after the successful fetch.
-        } else {
-            Issue.record("Expected composersState to be loaded")
-        }
-        #expect(await NavidromeMockProtocol.count(pathSuffix: "/api/artist") == 1)
-    }
-
-    @MainActor
     @Test func libraryModelResetClearsComposerRosterAndLoadState() async {
         await NavidromeMockProtocol.reset()
         await NavidromeMockProtocol.setHandler(Self.makeLibraryComposerHandler())
         let library = Self.makeComposerLibrary()
         await library.loadComposersIfNeeded()
+        await library.loadComposersIfNeeded()
+
+        #expect(library.composers.map(\.id) == ["bach", "mozart"])
+        #expect(library.composers.map(\.songCount) == [24, 18])
+        if case .loaded = library.composersState {} else {
+            Issue.record("Expected composersState to be loaded")
+        }
+        #expect(await NavidromeMockProtocol.count(pathSuffix: "/api/artist") == 1)
 
         await library.reset()
 

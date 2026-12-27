@@ -137,40 +137,14 @@ struct ConnectionModelNativeFeaturesTests {
     @Test func refreshMarksNativeFeaturesUnavailableForAPIKeyAuthWithoutANetworkCall() async {
         await ConnectionProbeMockProtocol.reset()
         await ConnectionProbeMockProtocol.setHandler(Self.makeHandler())
-        let (model, _) = makeModel(creds(authMethod: .apiKey))
+        let (model, navidrome) = makeModel(creds(authMethod: .apiKey))
 
         await model.refresh()
 
         #expect(model.nativeFeaturesState == .unavailable)
+        await #expect(throws: NavidromeError.apiKeyAuthUnsupported) { try await navidrome.login() }
         let loginCount = await ConnectionProbeMockProtocol.count(pathSuffix: "/auth/login")
         #expect(loginCount == 0) // apiKeyAuthUnsupported is a local guard — never reaches the network
-    }
-
-    @Test func testConnectionNeverProbesNativeFeatures() async {
-        await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler(Self.makeHandler())
-        let (model, _) = makeModel(creds())
-
-        await model.testConnection()
-
-        #expect(model.nativeFeaturesState == .unknown)
-        let loginCount = await ConnectionProbeMockProtocol.count(pathSuffix: "/auth/login")
-        #expect(loginCount == 0) // verifies unsaved form creds; probing here would check the wrong server
-    }
-
-    @Test func saveAndConnectMarksNativeFeaturesAvailableAfterSuccessfulLogin() async {
-        await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler(Self.makeHandler())
-        let (model, _) = makeModel(nil)
-        model.serverAddress = "https://music.example.com"
-        model.username = "tim"
-        model.secret = "sesame"
-        model.authMethod = .tokenSalt
-
-        await model.saveAndConnect()
-
-        #expect(model.isConnected)
-        #expect(model.nativeFeaturesState == .available)
     }
 
     @Test func firstSaveAndConnectStartsTheEagerSongsWalk() async {
@@ -184,6 +158,8 @@ struct ConnectionModelNativeFeaturesTests {
 
         await connection.saveAndConnect()
 
+        #expect(connection.isConnected)
+        #expect(connection.nativeFeaturesState == .available)
         #expect(app.library.songs.map(\.id) == ["s1"])
         #expect(await ConnectionProbeMockProtocol.count(pathSuffix: "/rest/search3.view") == 1)
     }

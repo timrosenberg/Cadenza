@@ -44,6 +44,15 @@ struct TrackTableHeaderTests {
         #expect(artist.width == artistWidth)
         #expect(album.width == albumWidth)
         #expect(table.frame.width > contentWidth)
+
+        // The extra width has to be reachable by scrolling sideways.
+        let scroll = try #require(table.enclosingScrollView)
+        scroll.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: NSPoint(x: 100, y: 0))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(scroll.hasHorizontalScroller)
+        #expect(table.frame.width > scroll.contentSize.width)
+        #expect(scroll.contentView.bounds.origin.x == 100)
     }
 
     @Test func tableUsesIndependentColumnSizing() async throws {
@@ -53,25 +62,6 @@ struct TrackTableHeaderTests {
         let table = try await loadedTable(in: window)
 
         #expect(table.columnAutoresizingStyle == .noColumnAutoresizing)
-    }
-
-    @Test func overflowingColumnsCanScrollHorizontally() async throws {
-        let key = "header-horizontal-scroll-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let window = host(table(sortKey: key))
-        let table = try await loadedTable(in: window)
-        let scroll = try #require(table.enclosingScrollView)
-        let title = try #require(table.tableColumn(withIdentifier: .init(TrackColumn.title.id)))
-
-        title.width += 300
-        table.layoutSubtreeIfNeeded()
-        scroll.layoutSubtreeIfNeeded()
-        scroll.contentView.scroll(to: NSPoint(x: 100, y: 0))
-        scroll.reflectScrolledClipView(scroll.contentView)
-
-        #expect(scroll.hasHorizontalScroller)
-        #expect(table.frame.width > scroll.contentSize.width)
-        #expect(scroll.contentView.bounds.origin.x == 100)
     }
 
     @Test func removingAColumnRefreshesDividerTrackingAreas() async throws {
