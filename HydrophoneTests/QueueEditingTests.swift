@@ -10,20 +10,6 @@ struct QueueEditingTests {
         ids.map { Song(id: $0, title: "Title \($0)", duration: 100) }
     }
 
-    @Test func upNextIsTracksAfterCurrent() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3", "4"]), startAt: 1)
-        #expect(player.upNext.map(\.id) == ["3", "4"])
-    }
-
-    @Test func removeFromQueueKeepsCurrentTracked() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 2)
-        player.removeFromQueue(at: 0) // remove a track before current
-        #expect(player.currentTrack?.id == "3")
-        #expect(player.currentIndex == 1)
-    }
-
     @Test func removeCurrentAdvancesToNext() {
         let player = PlayerModel()
         player.play(tracks: songs(["1", "2", "3"]), startAt: 1)
@@ -37,24 +23,6 @@ struct QueueEditingTests {
         player.removeFromQueue(at: 0)
         #expect(player.currentTrack == nil)
         #expect(player.state == .stopped)
-    }
-
-    @Test func moveQueueReindexesCurrent() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 0)
-        player.moveQueue(from: IndexSet(integer: 0), to: 3) // move "1" to the end
-        #expect(player.queue.map(\.id) == ["2", "3", "1"])
-        #expect(player.currentTrack?.id == "1")
-        #expect(player.currentIndex == 2)
-    }
-
-    @Test func insertInQueueAtPositionKeepsCurrentTracked() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 1)
-        player.insertInQueue(songs(["9", "8"]), at: 1) // insert before current
-        #expect(player.queue.map(\.id) == ["1", "9", "8", "2", "3"])
-        #expect(player.currentTrack?.id == "2")
-        #expect(player.currentIndex == 3)
     }
 
     @Test func insertInQueueClampsIndex() {
@@ -97,14 +65,6 @@ struct QueueEditingTests {
         #expect(player.upNext.isEmpty)
     }
 
-    @Test func playFromQueueJumpsToIndex() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 0)
-        player.playFromQueue(at: 2)
-        #expect(player.currentTrack?.id == "3")
-        #expect(player.isPlaying)
-    }
-
     // MARK: - Duplicate songs in the queue
     // Index bookkeeping must be positional: an id lookup snaps to the first
     // copy of a duplicated song.
@@ -123,14 +83,18 @@ struct QueueEditingTests {
         player.moveQueue(from: IndexSet(integer: 1), to: 0) // move "B" to front
         #expect(player.queue.map(\.id) == ["B", "A", "A"])
         #expect(player.currentIndex == 2) // followed the entry, not the id
+
+        player.moveQueue(from: IndexSet(integer: 2), to: 0) // move the current entry itself
+        #expect(player.queue.map(\.id) == ["A", "B", "A"])
+        #expect(player.currentIndex == 0)
     }
 
     @Test func insertBeforeCurrentDuplicateShiftsCurrent() {
         let player = PlayerModel()
         player.play(tracks: songs(["A", "A"]), startAt: 1) // playing the 2nd "A"
-        player.insertInQueue(songs(["9"]), at: 1)
-        #expect(player.queue.map(\.id) == ["A", "9", "A"])
-        #expect(player.currentIndex == 2)
+        player.insertInQueue(songs(["9", "8"]), at: 1)
+        #expect(player.queue.map(\.id) == ["A", "9", "8", "A"])
+        #expect(player.currentIndex == 3) // shifted by the number inserted
     }
 
     @Test func playFromQueueSelectsTheDuplicateEntry() {
@@ -138,6 +102,7 @@ struct QueueEditingTests {
         player.play(tracks: songs(["A", "B", "A"]), startAt: 0)
         player.playFromQueue(at: 2) // the 2nd "A"
         #expect(player.currentIndex == 2)
+        #expect(player.isPlaying)
         #expect(player.upNext.isEmpty)
     }
 

@@ -3,26 +3,8 @@ import Testing
 @testable import Hydrophone
 
 extension SubsonicAllSongsTests {
-    @Test func publishesTheFirstPageBeforeDelayedLaterPagesFinish() async throws {
-        await AllSongsMockProtocol.reset(songCount: 1_003, responseDelay: .milliseconds(80))
-        let index = makeIndex().index
-        let recorder = AllSongsProgressRecorder()
-
-        let load = Task {
-            try await index.allSongs { songs in
-                await recorder.append(songs.count)
-            }
-        }
-        while await recorder.counts.isEmpty { await Task.yield() }
-
-        #expect(await recorder.counts == [500])
-        let songs = try await load.value
-        #expect(songs.count == 1_003)
-        #expect(await recorder.counts == [500, 1_000, 1_003])
-    }
-
     @MainActor
-    @Test func libraryPublishesPartialRowsWhileTheWalkRemainsLoading() async {
+    @Test func libraryPublishesPartialRowsWhileTheWalkRemainsLoading() async throws {
         await AllSongsMockProtocol.reset(songCount: 1_003, responseDelay: .milliseconds(80))
         let library = makeProgressLibrary()
 
@@ -34,26 +16,16 @@ extension SubsonicAllSongsTests {
         await load.value
         #expect(library.songs.count == 1_003)
         if case .loaded = library.songsState {} else { Issue.record("Expected loaded songs state") }
-    }
-
-    /// A caller watching `onProgress` has already rendered the songs from
-    /// offset 0 by the time offset 500 fails. Overwriting that render with
-    /// an unrelated random sample (even a fetchable one) would look like
-    /// silent data loss, so the walk's own error must propagate instead
-    /// (see PR #98 review).
-    @Test func laterPageFailureAfterProgressPropagatesInsteadOfFallingBack() async throws {
-        await AllSongsMockProtocol.reset(
-            songCount: 12_000,
-            rejectAtOffset: 500,
-            randomSongCount: 2
-        )
-        let index = makeIndex().index
-
-        await #expect(throws: SubsonicError.self) {
-            _ = try await index.allSongs { _ in }
-        }
-
         #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/getRandomSongs.view") == 0)
+
+        await library.reset()
+        #expect(library.songs.isEmpty)
+        if case .idle = library.songsState {} else { Issue.record("Expected idle songs state") }
+
+        // Each published snapshot grows in page order.
+        let recorder = AllSongsProgressRecorder()
+        _ = try await makeIndex().index.allSongs { await recorder.append($0.count) }
+        #expect(await recorder.counts == [500, 1_000, 1_003])
     }
 
     @MainActor

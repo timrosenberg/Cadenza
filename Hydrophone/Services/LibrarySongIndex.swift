@@ -250,14 +250,6 @@ final class LibrarySongIndex: Sendable {
         }
     }
 
-    /// The work/movement metadata for one song, read from the cached native
-    /// song index — no per-song network round trip. `nil` when the song id
-    /// isn't in the index, or is but carries none of the four fields.
-    func workMetadata(songId: String) async throws(NavidromeError) -> WorkInfo? {
-        guard let song = try await songIndexSnapshot().record(id: songId) else { return nil }
-        return Self.workInfo(from: song)
-    }
-
     /// Batch work/movement lookup against the cached native song index. Ids
     /// with no match, or with none of the four fields, are simply absent.
     func workInfo(forSongIds ids: [String]) async throws(NavidromeError) -> [String: WorkInfo] {
@@ -317,7 +309,7 @@ final class LibrarySongIndex: Sendable {
     }
 
     /// `nil` when `record` carries none of the four tags — the shared "is
-    /// there anything to show" rule both lookups above apply.
+    /// there anything to show" rule for every work/movement join.
     private static func workInfo(from record: NativeSongRecord) -> WorkInfo? {
         let tags = record.tags ?? [:]
         let info = WorkInfo(

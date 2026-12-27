@@ -52,6 +52,10 @@ struct LibraryModelWorkInfoJoinTests {
         #expect(songs[0].composers == ["Franz Schubert", "Franz Liszt"])
         #expect(songs[1].work == nil) // no work tags on this one — untouched
         #expect(songs[1].bitDepth == nil)
+
+        // Favorites get the same join.
+        #expect(await library.reloadStarred())
+        #expect(library.starredSongs.first?.work == "Schwanengesang, D. 957")
     }
 
     @Test func albumDetailJoinsWorkInfoOntoReturnedSongs() async throws {
@@ -82,18 +86,6 @@ struct LibraryModelWorkInfoJoinTests {
         #expect(songs.allSatisfy { $0.bitDepth == nil })
         // Gated before the native call is ever made — not just discarded after.
         #expect(await WorkInfoJoinMockProtocol.count(pathSuffix: "/api/song") == 0)
-    }
-
-    @Test func reloadStarredJoinsWorkInfoOntoStarredSongs() async throws {
-        await WorkInfoJoinMockProtocol.reset()
-        await WorkInfoJoinMockProtocol.setHandler(Self.makeHandler())
-        let library = makeLibrary(nativeFeaturesAvailable: { true })
-
-        let reloaded = await library.reloadStarred()
-
-        #expect(reloaded)
-        let song = try #require(library.starredSongs.first)
-        #expect(song.work == "Schwanengesang, D. 957")
     }
 
     @Test func searchJoinsWorkInfoOntoSongResults() async throws {

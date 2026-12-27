@@ -50,8 +50,9 @@ swiftlint   # config in .swiftlint.yml; must pass clean
 - **Zero third-party dependencies** — Apple frameworks only.
 - Credentials live in the Keychain; never in URLs, logs, or commits.
 - **Tests earn their place.** Add a test only if it guards against data loss, a
-  playback or sync failure, or a bug that already happened. Don't test wording,
-  layout constants, or Apple's internals. Prefer extending an existing test.
+  playback or sync failure, a leaked password or login, or a bug that already
+  happened. Don't test wording, layout constants, or Apple's internals. Prefer
+  extending an existing test.
   When you touch an area, remove tests that no longer earn their keep, and list
   them in the PR.
 - Live-verify player behavior against a real server before claiming done

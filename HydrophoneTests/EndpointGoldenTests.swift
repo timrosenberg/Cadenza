@@ -11,28 +11,18 @@ struct EndpointGoldenTests {
         URLQueryItem(name: name, value: value)
     }
 
-    @Test func albumList2Plain() {
+    @Test func albumList2Forms() {
         #expect(Endpoint.albumList2(type: "newest", size: 100, offset: 40).queryItems == [
             q("type", "newest"), q("size", "100"), q("offset", "40")
         ])
-    }
-
-    @Test func albumList2ByGenre() {
         #expect(Endpoint.albumList2(type: "byGenre", size: 50, offset: 0, genre: "Jazz").queryItems == [
             q("type", "byGenre"), q("size", "50"), q("offset", "0"), q("genre", "Jazz")
         ])
-    }
-
-    @Test func albumList2ByYear() {
         #expect(Endpoint.albumList2(type: "byYear", size: 50, offset: 0,
                                     fromYear: 1990, toYear: 1999).queryItems == [
             q("type", "byYear"), q("size", "50"), q("offset", "0"),
             q("fromYear", "1990"), q("toYear", "1999")
         ])
-    }
-
-    @Test func randomSongs() {
-        #expect(Endpoint.randomSongs(size: 500).queryItems == [q("size", "500")])
     }
 
     @Test func allSongsUsesEmptySearchWithoutArtistOrAlbumResults() {
@@ -42,27 +32,13 @@ struct EndpointGoldenTests {
         ])
     }
 
-    @Test func songsByGenre() {
-        #expect(Endpoint.songsByGenre("Rock", count: 200, offset: 400).queryItems == [
-            q("genre", "Rock"), q("count", "200"), q("offset", "400")
-        ])
-    }
-
     @Test func idLookups() {
         #expect(Endpoint.artist(id: "ar-1").queryItems == [q("id", "ar-1")])
         #expect(Endpoint.album(id: "al-1").queryItems == [q("id", "al-1")])
         #expect(Endpoint.song(id: "sg-1").queryItems == [q("id", "sg-1")])
         #expect(Endpoint.playlist(id: "pl-1").queryItems == [q("id", "pl-1")])
+        #expect(Endpoint.deletePlaylist(id: "pl-1").method == "deletePlaylist")
         #expect(Endpoint.deletePlaylist(id: "pl-1").queryItems == [q("id", "pl-1")])
-    }
-
-    @Test func discovery() {
-        #expect(Endpoint.similarSongs2(id: "s1", count: 50).queryItems == [
-            q("id", "s1"), q("count", "50")
-        ])
-        #expect(Endpoint.topSongs(artist: "Steely Dan", count: 10).queryItems == [
-            q("artist", "Steely Dan"), q("count", "10")
-        ])
     }
 
     @Test func scrobbleBothForms() {
@@ -76,6 +52,7 @@ struct EndpointGoldenTests {
 
     @Test func savePlayQueueWithCurrent() {
         let endpoint = Endpoint.savePlayQueue(ids: ["a", "b", "c"], current: "b", positionMs: 12345)
+        #expect(endpoint.method == "savePlayQueue")
         #expect(endpoint.queryItems == [
             q("id", "a"), q("id", "b"), q("id", "c"),
             q("current", "b"), q("position", "12345")
@@ -89,15 +66,8 @@ struct EndpointGoldenTests {
         ])
     }
 
-    @Test func search3() {
-        #expect(Endpoint.search3(query: "kind of blue", songCount: 40, songOffset: 40,
-                                 albumCount: 12, artistCount: 8).queryItems == [
-            q("query", "kind of blue"), q("songCount", "40"), q("songOffset", "40"),
-            q("albumCount", "12"), q("artistCount", "8")
-        ])
-    }
-
     @Test func createPlaylistForms() {
+        #expect(Endpoint.createPlaylist(name: "Empty").method == "createPlaylist")
         #expect(Endpoint.createPlaylist(name: "Empty").queryItems == [q("name", "Empty")])
         #expect(Endpoint.createPlaylist(name: "Road Trip", songIds: ["1", "2"]).queryItems == [
             q("name", "Road Trip"), q("songId", "1"), q("songId", "2")
@@ -105,9 +75,18 @@ struct EndpointGoldenTests {
         #expect(Endpoint.createPlaylist(playlistId: "pl-9", songIds: ["c", "a"]).queryItems == [
             q("playlistId", "pl-9"), q("songId", "c"), q("songId", "a")
         ])
+        // Reordering replaces the whole playlist, so song order is the data.
+        #expect(Endpoint.createPlaylist(name: "Mix", playlistId: "pl-9",
+                                        songIds: ["c", "a", "b"]).queryItems == [
+            q("playlistId", "pl-9"), q("name", "Mix"),
+            q("songId", "c"), q("songId", "a"), q("songId", "b")
+        ])
     }
 
     @Test func updatePlaylistAllParams() {
+        let rename = Endpoint.updatePlaylist(id: "p1", name: "New Name")
+        #expect(rename.method == "updatePlaylist")
+        #expect(rename.queryItems == [q("playlistId", "p1"), q("name", "New Name")])
         #expect(Endpoint.updatePlaylist(id: "p1", name: "New", comment: "note",
                                         isPublic: false, songIdsToAdd: ["x", "y"],
                                         songIndexesToRemove: [2, 0]).queryItems == [

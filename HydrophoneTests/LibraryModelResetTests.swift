@@ -48,6 +48,7 @@ struct LibraryModelResetTests {
         library.homeFrequent = [Album(id: "al4", name: "Frequent")]
         library.homeRandom = [Album(id: "al5", name: "Random")]
         library.homeLoaded = true
+        library.playlists = [Playlist(id: "p1", name: "Old Playlist")]
 
         let generationBeforeReset = library.librarySessionGeneration
 
@@ -61,6 +62,7 @@ struct LibraryModelResetTests {
         #expect(library.homeFrequent.isEmpty)
         #expect(library.homeRandom.isEmpty)
         #expect(!library.homeLoaded)
+        #expect(library.playlists.isEmpty)
         // The generation bump is what protects an in-flight fetch (started
         // before reset) from repopulating any of the above after the fact —
         // the same mechanism `CredentialScopedCacheTests` exercises for the

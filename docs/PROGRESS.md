@@ -87,6 +87,37 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Test audit: the suite now follows the testing rule (2026-12-26) ✅
+
+- Every test was checked against the "Tests earn their place" rule from PR #175.
+  The suite went from **451 tests / 476 executions to 259 / 268**. App behavior
+  is unchanged.
+- **43 tests merged** into a test they overlapped, with their assertions.
+- **149 tests removed.** Of these, 81 repeated another test, covered code the app
+  never calls, or could not fail usefully. The rest guarded labels, layout, or
+  other things that are visible in use. Tim approved the list first.
+- Notable removals: all of `QualityLabelTests`, the movement-title text tests
+  (#54), and `NowPlayingToolbarTests` (#169), which looked up Apple's private
+  view names. `SidebarSyncStatusTests` (#170) went too: it read view frames, and
+  those looked correct while that bug was happening.
+- The rule now also covers a leaked password or login, because that kind of
+  failure is invisible in use. The random login salt test stays for that reason.
+- Kept although the rule does not name them: the two performer/conductor tests
+  (#103), which live checks could never confirm.
+- Removed `SubsonicError.isAuthFailure` and `LibrarySongIndex.workMetadata(songId:)`
+  at Tim's request. Only the removed tests called them.
+- **Known gaps, tracked in #177:** WAV/AIFF decoding through
+  `ProgressiveAudioSource` (the crackle fix `788626e`), the songs and positions
+  sent by playlist reorder and removal, multi-song drag order, when a play is
+  recorded, seeking in untranscoded tracks, streams cut short (`43719f0`),
+  output-device recovery, queue-save order, and Keychain storage.
+- Check on the overlap: in a throwaway copy, 12 behaviors whose own test was
+  removed or merged were broken on purpose. The remaining tests caught all 12.
+- Gate: clean unsigned build with zero compiler warnings; **259 tests / 268
+  executions, 0 failures/skips**, run as two parallel parts (55 + 204 tests) in
+  about 12 seconds; SwiftLint 0 violations; `git diff --check` clean. No live
+  check applies: the only app change is deleting two functions nothing called.
+
 ## Issue #105: album sort saved per album (2026-12-26) ✅
 
 - **Cause:** the album page saved its sort under one key, `trackSort.album`, for
@@ -4465,6 +4496,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- ✅ Test audit (2026-12-26): no change in app behavior. Unsigned build zero
+  compiler warnings; **259 tests / 268 executions, 0 failures/skips**, run as two
+  parallel parts. SwiftLint and diff checks clean.
 - ✅ Issue #105 (2026-12-26): unsigned build zero compiler warnings; **451 tests
   / 476 executions, 0 failures/skips**, run in parts with `ArtworkCacheTests` on
   its own (#174). SwiftLint and diff checks clean. Checked live by Tim on macOS

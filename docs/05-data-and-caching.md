@@ -115,7 +115,7 @@ a page is fetched.
 | `LibrarySongIndex`'s Subsonic cache (`CredentialScopedCache<AllSongsOutcome>`) | exact `ServerCredentials` | `search3` (empty query, paginated) | `LibraryModel.loadSongsIfNeeded()` (Songs tab, Shuffle All fallback paths) | `LibraryModel.loadSongsIfNeeded()`, driven eager by `ConnectionModel`'s `songsLoadHandler` on connect (#118) | `CredentialScopedCache`'s generation counter + in-flight coalescing; a completion whose generation is stale is dropped, never written back | Explicit: `LibrarySongIndex.invalidate()`, called by `LibraryModel.invalidateSongs()` (awaited directly, not fire-and-forget) from `reset()` | Only a walk that reaches exhaustion is cached (`resolve`'s cacheable-tuple form); a mid-walk failure after partial progress propagates the error uncached (never silently swapped for a random sample) | Authoritative fetched data |
 | `SubsonicClient.formPostSupport` | base URL only (not full credentials) | `getOpenSubsonicExtensions` | internal `perform(_:using:)` (routes flagged endpoints to POST) | Lazily, first flagged endpoint call per base URL | None (single cached tuple); a probe failure resolves `false` for that call *without* caching it, so one hiccup can't wedge POST off for the session | None explicit — reconnecting to the same base URL under different credentials keeps the old flag; correct today because form-post support is a server capability, not an account one | Failure (network, non-OpenSubsonic server, missing payload) resolves to `false`, uncached | Capability/auth state |
 | `NavidromeClient.tokenCache` (`CredentialScopedCache<NavidromeToken>`) | exact `ServerCredentials` | `POST /auth/login` | `ensureValidToken(using:)`, used by every native `/api/*` page fetch | First native call needing a token (composer load, song-index build, `probeNativeFeatures()`) | `peek(matching:)` checks expiry first (the primitive's own cache-hit check is credentials-only, not expiry-aware) and explicitly invalidates an expired entry before `resolve`; concurrent callers under a genuinely cold token now coalesce onto one `login()` instead of each starting their own | Explicit `invalidate()` on a `401` during `fetchPage`; `login()` (the forced-fresh entry point, e.g. `probeNativeFeatures()`) seeds the cache via `store(_:for:)` after its own unconditional network call, so a later `ensureValidToken` reuses it without a second login | One transparent retry on `401` (invalidate token, relogin, retry once) | Capability/auth state |
-| `LibrarySongIndex`'s native cache (`CredentialScopedCache<NativeSongIndexSnapshot>`) | exact `ServerCredentials` | `/api/song?missing=false` (paginated, via `NavidromeClient`'s pinned `paginatedGet(...using:as:)`) | `songIndex()`, `songs(byComposerId:)`, `workMetadata(songId:)`, `workInfo(forSongIds:)`, `bitDepths(forSongIds:)`, `join(into:)` | First caller needing native song data (Composers tab, `join(into:)`, playlist detail's non-blocking join pass — #124) | Same `CredentialScopedCache` shape as the Subsonic cache above | Explicit: `LibrarySongIndex.invalidate()` clears **both** caches together — called from `ConnectionModel.startLibraryScan()` and (via `LibraryModel.invalidateSongs()`) from `reset()`, so disconnect now invalidates it too (fixes the asymmetry #139 flagged) | Errors propagate to the caller uncached; no fallback sample (unlike the Subsonic cache) since there's no meaningful partial substitute for native data | Authoritative fetched data |
+| `LibrarySongIndex`'s native cache (`CredentialScopedCache<NativeSongIndexSnapshot>`) | exact `ServerCredentials` | `/api/song?missing=false` (paginated, via `NavidromeClient`'s pinned `paginatedGet(...using:as:)`) | `songIndex()`, `songs(byComposerId:)`, `workInfo(forSongIds:)`, `bitDepths(forSongIds:)`, `join(into:)` | First caller needing native song data (Composers tab, `join(into:)`, playlist detail's non-blocking join pass — #124) | Same `CredentialScopedCache` shape as the Subsonic cache above | Explicit: `LibrarySongIndex.invalidate()` clears **both** caches together — called from `ConnectionModel.startLibraryScan()` and (via `LibraryModel.invalidateSongs()`) from `reset()`, so disconnect now invalidates it too (fixes the asymmetry #139 flagged) | Errors propagate to the caller uncached; no fallback sample (unlike the Subsonic cache) since there's no meaningful partial substitute for native data | Authoritative fetched data |
 | `LibraryModel.albums` / `albumOffset` / `albumsExhausted` / `albumFilter` / `albumsState` | shares `librarySessionGeneration` (see below) | `getAlbumList2` | Albums grid | `loadAlbumsIfNeeded()`, first Albums-tab appearance | `albumsState == .loading` guard against duplicate concurrent loads; retried when `albums.isEmpty`; a generation captured before the fetch guards the eventual write | `reloadAlbums()` (sort/filter change); `reset()` clears the array directly and bumps `librarySessionGeneration` so an in-flight page fetch from before the reset can't append to the now-cleared array | Failed page load leaves `albumsState = .failed`; next appearance (if still empty) retries | View/model state (session cache) |
 | `LibraryModel.artists` / `artistsState` | shares `librarySessionGeneration` | `getArtists` | Artists master list | `loadArtistsIfNeeded()` | `.loading` guard, retried while empty; generation-guarded write | `reset()` | Failed load retried on next empty-state appearance | View/model state |
 | `LibraryModel.composers` / `composersState` | shares `librarySessionGeneration` (gated by `nativeFeaturesAvailable()`) | `NavidromeClient.composers()` (itself unpaged-cache, walks `/api/artist?role=composer` fresh each call) | Composers master list | `loadComposersIfNeeded()` | `.loading` guard, retried while empty; generation-guarded write | `reset()` | Failed load retried on next empty-state appearance | View/model state, derived from native capability state |
@@ -512,35 +512,24 @@ consolidating now.
   and `NavidromeSongIndexNetworkTests`/`NavidromeComposerSongLookupTests`
   (both already-established "shares this suite without growing its main
   file" extensions) migrated the same way; token-reuse cases stayed on
-  `NavidromeClient` unchanged. `ConnectionModelNativeFeaturesTests`'s scan
-  test was rewritten as `startLibraryScanFiresLibraryInvalidationHandlerOnce`
-  — `ConnectionModel` no longer touches a song cache directly, so it now
-  just proves the handler fires; `LibrarySongIndex`'s own tests cover that
-  `invalidate()` actually clears state.
+  `NavidromeClient` unchanged. `SubsonicAllSongsTests`'s scan test proves that
+  a scan fires the invalidation handler and forces a fresh walk.
 - New `CredentialScopedCacheTests.swift`: hermetic, endpoint-agnostic,
   trivial mock `build` closure — cache-hit reuse, credential-mismatch
   rebuild, concurrent-caller coalescing, explicit invalidate, a superseded
   build's stale completion cannot repopulate the cache, and an uncacheable
   (`cacheable: false`) result is returned but not cached.
-- New `LibraryModelResetTests.swift`: `reset()` clears Favorites and Home
+- New `LibraryModelResetTests.swift`: `reset()` clears Favorites, Home and playlists
   (populated by direct property assignment, since their stored properties are
   legitimately internal-settable for the extension-file split above) and
   bumps `librarySessionGeneration` — Composers' equivalent was already
   covered by `NavidromeComposerLibraryModelTests`; Artists/Genres share that
   exact shape closely enough that a third near-duplicate test wouldn't add
   coverage `reset()`'s visible body doesn't already make obvious.
-- New `LibrarySessionInvalidationTests.swift`: six held-response regressions
-  prove `reset()` clears playlist listing, retired playlist/random-shelf
+- New `LibrarySessionInvalidationTests.swift`: five held-response regressions
+  prove that retired playlist/random-shelf
   completions cannot repopulate the new session, and retired Home/Genres/
   Favorites loads cannot block the current session's first load.
-- One pre-existing timing-sensitive test,
-  `SubsonicAllSongsTests.fetchesPagesAfterTheProbeConcurrently`, needed its
-  artificial response delay raised from 40ms to 80ms: the walk now hops from
-  `LibrarySongIndex` to `SubsonicClient` per page instead of a same-actor
-  call, and under heavy full-suite scheduling load the tighter margin
-  occasionally read as non-concurrent. Not a functional regression — the
-  6-way concurrent fan-out via `AsyncLimiter` is unchanged — just a test
-  margin that needed to account for one more actor hop.
 
 ## Artwork cache (implemented)
 

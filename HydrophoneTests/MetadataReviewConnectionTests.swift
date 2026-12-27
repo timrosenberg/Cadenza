@@ -16,8 +16,13 @@ extension ConnectionModelNativeFeaturesTests {
             if request.url?.host == "invalid.example" { return Self.response(status: 401) }
             return Self.metadataResponse(request)
         }
+        let native = connection.nativeFeaturesState
+        let logins = await ConnectionProbeMockProtocol.count(pathSuffix: "/auth/login")
         connection.serverAddress = "https://invalid.example"
         await connection.testConnection()
+        // Unsaved form values never probe: that would check the saved server.
+        #expect(await ConnectionProbeMockProtocol.count(pathSuffix: "/auth/login") == logins)
+        #expect(connection.nativeFeaturesState == native)
         #expect(library.songs.map(\.id) == ["live"])
         #expect(library.librarySessionGeneration == generation)
         #expect(library.metadataSession == session)

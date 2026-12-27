@@ -44,31 +44,12 @@ struct TrackTableHeaderTests {
         #expect(artist.width == artistWidth)
         #expect(album.width == albumWidth)
         #expect(table.frame.width > contentWidth)
-    }
 
-    @Test func tableUsesIndependentColumnSizing() async throws {
-        let key = "header-independent-style-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let window = host(table(sortKey: key))
-        let table = try await loadedTable(in: window)
-
-        #expect(table.columnAutoresizingStyle == .noColumnAutoresizing)
-    }
-
-    @Test func overflowingColumnsCanScrollHorizontally() async throws {
-        let key = "header-horizontal-scroll-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let window = host(table(sortKey: key))
-        let table = try await loadedTable(in: window)
+        // The extra width has to be reachable by scrolling sideways.
         let scroll = try #require(table.enclosingScrollView)
-        let title = try #require(table.tableColumn(withIdentifier: .init(TrackColumn.title.id)))
-
-        title.width += 300
-        table.layoutSubtreeIfNeeded()
         scroll.layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: NSPoint(x: 100, y: 0))
         scroll.reflectScrolledClipView(scroll.contentView)
-
         #expect(scroll.hasHorizontalScroller)
         #expect(table.frame.width > scroll.contentSize.width)
         #expect(scroll.contentView.bounds.origin.x == 100)
@@ -94,44 +75,6 @@ struct TrackTableHeaderTests {
         let refreshedRects = dividerTrackingRects(in: header)
         #expect(refreshedRects != staleRects)
         #expect(refreshedRects == expectedDividerRects(in: header, table: table))
-    }
-
-    @Test func detachedHeaderStopsObservingColumnNotificationsAndReattaches() async throws {
-        let key = "header-lifecycle-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let window = host(table(sortKey: key))
-        let hostedTable = try await loadedTable(in: window)
-        let header = try #require(hostedTable.headerView as? InnerTableHeaderView)
-        let contentView = try #require(window.contentView)
-        header.updateTrackingAreas()
-        #expect(header.observedTable === hostedTable)
-
-        let attachedAreas = dividerTrackingAreas(in: header)
-        NotificationCenter.default.post(
-            name: NSTableView.columnDidResizeNotification,
-            object: hostedTable
-        )
-        #expect(dividerTrackingAreas(in: header) != attachedAreas)
-
-        window.contentView = NSView(frame: contentView.frame)
-        header.viewDidMoveToWindow()
-        header.updateTrackingAreas()
-        #expect(header.observedTable == nil)
-        let detachedAreas = dividerTrackingAreas(in: header)
-        NotificationCenter.default.post(
-            name: NSTableView.columnDidResizeNotification,
-            object: hostedTable
-        )
-        #expect(dividerTrackingAreas(in: header) == detachedAreas)
-
-        window.contentView = contentView
-        window.contentView?.layoutSubtreeIfNeeded()
-        let reattachedAreas = dividerTrackingAreas(in: header)
-        NotificationCenter.default.post(
-            name: NSTableView.columnDidResizeNotification,
-            object: hostedTable
-        )
-        #expect(dividerTrackingAreas(in: header) != reattachedAreas)
     }
 
     private func table(sortKey: String) -> MusicTrackTable {
@@ -180,14 +123,6 @@ struct TrackTableHeaderTests {
             if let table = findTable(in: child) { return table }
         }
         return nil
-    }
-
-    private func dividerTrackingAreas(in header: NSTableHeaderView) -> [ObjectIdentifier] {
-        header.trackingAreas.compactMap { area in
-            guard area.owner as AnyObject? === header,
-                  area.options.contains(.mouseEnteredAndExited) else { return nil }
-            return ObjectIdentifier(area)
-        }
     }
 
     private func dividerTrackingRects(in header: NSTableHeaderView) -> [NSRect] {

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Hydrophone
 
-/// Hermetic network-level tests for `NavidromeClient.songs(byComposerId:)`
-/// and `.workMetadata(songId:)`, both derived from `songIndex()`'s cache —
+/// Hermetic network-level tests for `LibrarySongIndex.songs(byComposerId:)`
+/// and `.workInfo(forSongIds:)`, both derived from `songIndex()`'s cache —
 /// no new network calls beyond what building that cache already costs. An
 /// extension of `NavidromeClientNetworkTests` (same pattern as
 /// `NavidromeComposerNetworkTests.swift`), kept in its own file to stay under
@@ -103,64 +103,8 @@ extension NavidromeClientNetworkTests {
         #expect(brahmsSongs.map(\.id) == ["joint-song"])
         let claraSongs = try await client.songs(byComposerId: "c-clara")
         #expect(claraSongs.map(\.id) == ["joint-song"]) // same song, the other joint-credit id
-    }
-
-    @Test func songsByComposerIdExcludesNonMatchingAndUncreditedSongs() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let songs = try await client.songs(byComposerId: "c-beethoven")
-        #expect(songs.map(\.id) == ["beethoven-song"])
-
-        let noMatches = try await client.songs(byComposerId: "c-nobody")
-        #expect(noMatches.isEmpty)
-    }
-
-    @Test func songsByComposerIdDoesNotRefetchTheSongIndex() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        _ = try await client.songIndex()
-        _ = try await client.songs(byComposerId: "c-beethoven")
-
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 1) // reused the cache built by songIndex(), no extra network call
-    }
-
-    @Test func workMetadataParsesMovementAndMovementTotalAsSeparateInts() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let info = try await client.workMetadata(songId: "schubert-song")
-        #expect(info == WorkInfo(
-            work: "Schwanengesang, D. 957",
-            movementName: "Der Doppelgänger",
-            movementNumber: 13,
-            movementTotal: 14
-        ))
-    }
-
-    @Test func workMetadataHandlesWorkWithoutNumberedMovement() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let info = try await client.workMetadata(songId: "single-movement-song")
-        let expected = WorkInfo(work: "Some Sonata", movementName: "Some Sonata",
-                                movementNumber: nil, movementTotal: nil)
-        #expect(info == expected)
-    }
-
-    @Test func workMetadataIsNilForSongWithNoWorkTagsOrUnknownId() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        #expect(try await client.workMetadata(songId: "no-composer-song") == nil) // no tags at all
-        #expect(try await client.workMetadata(songId: "does-not-exist") == nil) // not in the index
+        #expect(try await client.songs(byComposerId: "c-beethoven").map(\.id) == ["beethoven-song"])
+        #expect(try await client.songs(byComposerId: "c-nobody").isEmpty)
     }
 
     @Test func workInfoForSongIdsJoinsMultipleSongsInOneBatch() async throws {
@@ -183,72 +127,9 @@ extension NavidromeClientNetworkTests {
         #expect(info["no-composer-song"] == nil)
         #expect(info["does-not-exist"] == nil)
         #expect(info.count == 2)
-    }
 
-    @Test func workInfoForSongIdsDoesNotRefetchTheSongIndex() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        _ = try await client.songIndex()
-        _ = try await client.workInfo(forSongIds: ["schubert-song", "single-movement-song"])
-
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 1) // reused the cache built by songIndex(), no extra network call
-    }
-
-    @Test func workInfoForSongIdsIsEmptyForEmptyInput() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let info = try await client.workInfo(forSongIds: [])
-        #expect(info.isEmpty)
-
-        // No network call at all — not even to build the song index.
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 0)
-    }
-
-    @Test func bitDepthsForSongIdsJoinsMultipleSongsInOneBatch() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let ids = ["beethoven-song", "schubert-song", "joint-song", "single-movement-song", "does-not-exist"]
-        let depths = try await client.bitDepths(forSongIds: ids)
-
-        #expect(depths["beethoven-song"] == 24)
-        #expect(depths["schubert-song"] == 16)
-        // No bitDepth key, a zero bitDepth, and an unknown id: all absent.
-        #expect(depths["joint-song"] == nil)
-        #expect(depths["single-movement-song"] == nil)
-        #expect(depths["does-not-exist"] == nil)
-        #expect(depths.count == 2)
-    }
-
-    @Test func bitDepthsForSongIdsDoesNotRefetchTheSongIndex() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        _ = try await client.songIndex()
-        _ = try await client.bitDepths(forSongIds: ["beethoven-song", "schubert-song"])
-
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 1) // reused the cache built by songIndex(), no extra network call
-    }
-
-    @Test func bitDepthsForSongIdsIsEmptyForEmptyInput() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(songLookupFixtureHandler())
-        let client = songLookupIndex()
-
-        let depths = try await client.bitDepths(forSongIds: [])
-        #expect(depths.isEmpty)
-
-        // No network call at all — not even to build the song index.
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 0)
+        // Bit depth joins the same way. A missing or zero depth is absent.
+        let depthIDs = ["beethoven-song", "schubert-song", "joint-song", "single-movement-song", "does-not-exist"]
+        #expect(try await client.bitDepths(forSongIds: depthIDs) == ["beethoven-song": 24, "schubert-song": 16])
     }
 }

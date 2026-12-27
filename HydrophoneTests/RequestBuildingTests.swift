@@ -32,11 +32,12 @@ struct RequestBuildingTests {
 
     @Test func streamURLAppliesTranscodingParams() async throws {
         let url = try await client(method: .tokenSalt)
-            .streamURL(songId: "s1", format: "opus", maxBitRate: 192)
+            .streamURL(songId: "s1", format: "opus", maxBitRate: 192, timeOffset: 42)
         let items = Dictionary(uniqueKeysWithValues:
             (URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems ?? []).map { ($0.name, $0.value) })
         #expect(items["format"] == "opus")
         #expect(items["maxBitRate"] == "192")
+        #expect(items["timeOffset"] == "42") // seeking within a transcoded stream
     }
 
     @Test func coverArtURLUsesApiKeyAuth() async throws {
@@ -47,13 +48,6 @@ struct RequestBuildingTests {
         #expect(items["apiKey"] == "sesame")
         #expect(items["size"] == "300")
         #expect(items["t"] == nil) // token not used in api-key mode
-    }
-
-    @Test func notConfiguredThrows() async {
-        let client = SubsonicClient(credentials: InMemoryCredentialStore(nil))
-        await #expect(throws: SubsonicError.notConfigured) {
-            _ = try await client.streamURL(songId: "s1")
-        }
     }
 
     // MARK: formPost (large playlist mutations — issue #1)

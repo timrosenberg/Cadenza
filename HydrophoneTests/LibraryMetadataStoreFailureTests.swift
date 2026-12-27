@@ -45,6 +45,12 @@ struct LibraryMetadataStoreFailureTests {
         let other = try #require(await reopened.open(for: LibraryMetadataStoreTests.credentials("https://other.test")))
         #expect(await reopened.read(for: other)?.songs.isEmpty == true)
         await reopened.close()
+
+        // A cache folder that can't be created is best-effort too.
+        let blocked = LibraryMetadataStoreTests.root()
+        try Data("not a directory".utf8).write(to: blocked)
+        defer { try? FileManager.default.removeItem(at: blocked) }
+        #expect(await LibraryMetadataStore(rootDirectory: blocked).open(for: credentials) == nil)
     }
 
     @Test func changedPlaylistSummaryInvalidatesDetailAndCompleteListDeletesOnlyPlaylists() async throws {

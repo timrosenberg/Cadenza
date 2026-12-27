@@ -3,8 +3,7 @@ import Foundation
 @testable import Hydrophone
 
 /// OpenSubsonic `contributors` decoding and the Performer/Conductor Get Info
-/// rows it drives. See #103; `displayComposer` has its own tests in
-/// DecodingTests since the server sends it pre-joined.
+/// rows it drives. See #103. Live checks never found a track with these tags.
 struct ContributorDecodingTests {
     private let decoder = SubsonicClient.makeDecoder()
 
@@ -22,17 +21,5 @@ struct ContributorDecodingTests {
         let song = try #require(wrapper.response.body?.items.first)
         #expect(song.nonEmptyDisplayPerformer == "Anne-Sophie Mutter (violin) • Yo-Yo Ma")
         #expect(song.nonEmptyDisplayConductor == "Herbert von Karajan")
-    }
-
-    @Test func decodesMissingContributorsAsNilPerformerAndConductor() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.nonEmptyDisplayPerformer == nil)
-        #expect(song.nonEmptyDisplayConductor == nil)
     }
 }

@@ -10,14 +10,6 @@ struct PlayerQueueTests {
         ids.map { Song(id: $0, title: "Title \($0)", duration: 100) }
     }
 
-    @Test func playSetsCurrentTrackAndState() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 1)
-        #expect(player.currentTrack?.id == "2")
-        #expect(player.isPlaying)
-        #expect(player.duration == 100)
-    }
-
     @Test func nextAdvancesAndStopsAtEnd() {
         let player = PlayerModel()
         player.play(tracks: songs(["1", "2"]), startAt: 0)
@@ -44,19 +36,15 @@ struct PlayerQueueTests {
         #expect(player.position == 0)
     }
 
-    @Test func playNextInsertsAfterCurrent() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2"]), startAt: 0)
-        player.playNext(songs(["9"]))
-        #expect(player.queue.map(\.id) == ["1", "9", "2"])
-    }
-
     /// The manual-start and gapless-advance paths share one `becomeCurrent`
     /// transition — arriving at the same track either way must leave
     /// identical current-track state.
     @Test func manualStartAndGaplessAdvanceAgreeOnCurrentState() {
         let direct = PlayerModel()
         direct.play(tracks: songs(["1", "2"]), startAt: 1)
+        #expect(direct.currentTrack?.id == "2")
+        #expect(direct.isPlaying)
+        #expect(direct.duration == 100)
 
         let gapless = PlayerModel()
         gapless.play(tracks: songs(["1", "2"]), startAt: 0)

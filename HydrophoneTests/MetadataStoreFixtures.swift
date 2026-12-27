@@ -56,10 +56,3 @@ enum MetadataStoreFixtures {
                                   configurations: [configuration])
     }
 }
-
-@ModelActor
-actor MetadataStoreReader {
-    func songs() throws -> [Song] {
-        try modelContext.fetch(FetchDescriptor<CachedSong>()).map { try $0.value() }
-    }
-}

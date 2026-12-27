@@ -96,8 +96,11 @@ struct SongPresentationTests {
 
         let alpha = browser.resolve(base: base, artist: "Alpha", album: nil, composer: nil)
         #expect(alpha.tracks.songs.map(\.id) == ["joint", "alpha"])
+        // Splitting the credits must not change the joined text a row shows.
+        #expect(alpha.tracks.songs.first?.artist == "Alpha • Beta")
 
         let delta = browser.resolve(base: base, artist: nil, album: nil, composer: "Delta")
         #expect(delta.tracks.songs.map(\.id) == ["joint", "beta"])
+        #expect(delta.tracks.songs.first?.displayComposer == "Gamma • Delta")
     }
 }

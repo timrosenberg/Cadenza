@@ -34,12 +34,4 @@ struct NowPlayingCenterTests {
         }
         #expect(produced != nil)
     }
-
-    @Test func updatePopulatesMetadata() {
-        let center = NowPlayingCenter()
-        center.update(track: track(), state: .playing, position: 10, duration: 120)
-        let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
-        #expect(info?[MPMediaItemPropertyTitle] as? String == "Hello")
-        #expect(info?[MPMediaItemPropertyArtist] as? String == "World")
-    }
 }

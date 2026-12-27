@@ -15,17 +15,19 @@ struct DecodingTests {
         "serverVersion":"0.52.0","openSubsonic":true,"albumList2":{"album":[
         {"id":"a1","name":"Kind of Blue","artist":"Miles Davis","artistId":"ar1",
         "coverArt":"al-a1","songCount":5,"duration":2645,"year":1959,"genre":"Jazz",
-        "starred":"2023-04-01T10:00:00.000Z"}]}}}
+        "starred":"2023-04-01T10:00:00.000Z"},
+        {"id":"a2","name":"X","starred":"2022-01-02T03:04:05Z"}]}}}
         """
         let data = Data(json.utf8)
         let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Album>>.self, from: data)
         #expect(wrapper.response.info.status == "ok")
         #expect(wrapper.response.info.openSubsonic == true)
         let albums = try #require(wrapper.response.body?.items)
-        #expect(albums.count == 1)
+        #expect(albums.count == 2)
         #expect(albums[0].name == "Kind of Blue")
         #expect(albums[0].year == 1959)
         #expect(albums[0].isStarred)
+        #expect(albums[1].isStarred) // dates also arrive without fractional seconds
     }
 
     @Test func decodesFailedStatusIntoError() throws {
@@ -38,35 +40,12 @@ struct DecodingTests {
         #expect(wrapper.response.info.status == "failed")
         #expect(wrapper.response.error?.code == 40)
         #expect(wrapper.response.body == nil)
-    }
 
-    @Test func failedStatusSkipsPayloadDecodingForGenericBodies() throws {
-        // On a failed status InnerResponse must not attempt the payload —
-        // ListBody/ObjectBody would throw on the absent payload key.
-        let json = """
-        {"subsonic-response":{"status":"failed","version":"1.16.1",
-        "error":{"code":70,"message":"Not found."}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        #expect(wrapper.response.body == nil)
-        #expect(wrapper.response.error?.code == 70)
-    }
-
-    @Test func decodesPlaylistWithEntries() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{
-        "id":"pl1","name":"Roadtrip","owner":"thijs","public":false,"songCount":2,
-        "duration":480,"entry":[
-        {"id":"s1","title":"Track One","artist":"A","duration":240},
-        {"id":"s2","title":"Track Two","artist":"B","duration":240}]}}}
-        """
-        let data = Data(json.utf8)
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ObjectBody<Playlist>>.self, from: data)
-        let playlist = try #require(wrapper.response.body?.value)
-        #expect(playlist.name == "Roadtrip")
-        #expect(playlist.entry?.count == 2)
-        #expect(playlist.entry?[1].title == "Track Two")
+        // A failed status must not attempt the payload: ListBody would throw
+        // on the absent key and hide the server's error.
+        let list = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self, from: data)
+        #expect(list.response.body == nil)
+        #expect(list.response.error?.code == 40)
     }
 
     @Test func decodesOpenSubsonicGenresArray() throws {
@@ -81,19 +60,6 @@ struct DecodingTests {
         let song = try #require(wrapper.response.body?.items.first)
         #expect(song.genre == nil)
         #expect(song.displayGenre == "Jazz")
-    }
-
-    @Test func decodesSimilarSongs2() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs2":{"song":[
-        {"id":"s1","title":"So What","artist":"Miles Davis","duration":545},
-        {"id":"s2","title":"Naima","artist":"John Coltrane","duration":263}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let songs = try #require(wrapper.response.body?.items)
-        #expect(songs.count == 2)
-        #expect(songs[1].title == "Naima")
     }
 
     @Test func decodesTopSongsAndEmptyContainer() throws {
@@ -149,56 +115,6 @@ struct DecodingTests {
         }
     }
 
-    @Test func decodesStarred2BothLists() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","starred2":{
-        "album":[{"id":"a1","name":"Giant Steps"}],
-        "song":[{"id":"s1","title":"Naima"},{"id":"s2","title":"Countdown"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ObjectBody<StarredContent>>.self,
-                                         from: Data(json.utf8))
-        let starred = try #require(wrapper.response.body?.value)
-        #expect(starred.album?.count == 1)
-        #expect(starred.song?.count == 2)
-    }
-
-    @Test func decodesDisplayComposer() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200,
-        "displayComposer":"Johann Sebastian Bach"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == "Johann Sebastian Bach")
-        #expect(song.nonEmptyDisplayComposer == "Johann Sebastian Bach")
-    }
-
-    @Test func decodesDisplayComposerVerbatimForMultipleComposers() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200,
-        "displayComposer":"J.S. Bach, G.F. Handel"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == "J.S. Bach, G.F. Handel")
-        #expect(song.nonEmptyDisplayComposer == "J.S. Bach, G.F. Handel")
-    }
-
-    @Test func decodesMissingDisplayComposerAsNil() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == nil)
-    }
-
     @Test func treatsBlankDisplayComposerAsMissing() throws {
         let json = """
         {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
@@ -209,16 +125,6 @@ struct DecodingTests {
                                          from: Data(json.utf8))
         let songs = try #require(wrapper.response.body?.items)
         #expect(songs.map(\.nonEmptyDisplayComposer) == [nil, nil])
-    }
-
-    @Test func decodesDatesWithoutFractionalSeconds() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","album":{
-        "id":"a2","name":"X","starred":"2022-01-02T03:04:05Z"}}}
-        """
-        let data = Data(json.utf8)
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ObjectBody<Album>>.self, from: data)
-        #expect(wrapper.response.body?.value.isStarred == true)
     }
 
     @Test func decodesExpandedTrackColumnFields() throws {
@@ -241,23 +147,5 @@ struct DecodingTests {
         #expect(song.playCount == 42)
         #expect(song.samplingRate == 44_100)
         #expect(song.sortName == "Track, The")
-    }
-
-    @Test func decodesMissingExpandedTrackColumnFieldsAsNil() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayAlbumArtist == nil)
-        #expect(song.comment == nil)
-        #expect(song.groupings == nil)
-        #expect(song.created == nil)
-        #expect(song.played == nil)
-        #expect(song.playCount == nil)
-        #expect(song.samplingRate == nil)
-        #expect(song.sortName == nil)
     }
 }

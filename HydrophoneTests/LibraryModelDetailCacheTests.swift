@@ -42,6 +42,9 @@ struct LibraryModelDetailCacheTests {
         #expect(first.name == "Schwanengesang")
         #expect(second.name == "Schwanengesang")
         #expect(await DetailCacheMockProtocol.count(pathSuffix: "/rest/getAlbum.view") == 1)
+
+        #expect(await library.album(id: "album-2")?.id == "album-2") // never another album's entry
+        #expect(await DetailCacheMockProtocol.count(pathSuffix: "/rest/getAlbum.view") == 2)
     }
 
     @Test func albumsForArtistAreCachedWithinASession() async throws {
@@ -55,17 +58,6 @@ struct LibraryModelDetailCacheTests {
         #expect(first.map(\.id) == ["album-1"])
         #expect(second.map(\.id) == ["album-1"])
         #expect(await DetailCacheMockProtocol.count(pathSuffix: "/rest/getArtist.view") == 1)
-    }
-
-    @Test func distinctIdsAreCachedSeparately() async throws {
-        await DetailCacheMockProtocol.reset()
-        await DetailCacheMockProtocol.setHandler(Self.makeHandler())
-        let library = makeLibrary()
-
-        _ = await library.album(id: "album-1")
-        _ = await library.album(id: "album-2")
-
-        #expect(await DetailCacheMockProtocol.count(pathSuffix: "/rest/getAlbum.view") == 2)
     }
 
     @Test func resetClearsTheDetailCacheSoTheNextVisitRefetches() async throws {

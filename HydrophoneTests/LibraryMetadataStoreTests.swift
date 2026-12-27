@@ -102,12 +102,4 @@ struct LibraryMetadataStoreTests {
         #expect(await store.read(for: session)?.favorites?.songs == [])
         await store.close()
     }
-
-    @Test func unavailableRootFailsWithoutThrowing() async throws {
-        let root = Self.root()
-        try Data("not a directory".utf8).write(to: root)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryMetadataStore(rootDirectory: root)
-        #expect(await store.open(for: Self.credentials()) == nil)
-    }
 }

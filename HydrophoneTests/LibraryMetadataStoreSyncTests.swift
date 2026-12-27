@@ -93,6 +93,8 @@ struct LibraryMetadataStoreSyncTests {
         #expect(result.albums == snapshot.albums)
         #expect(result.songs == snapshot.songs)
         #expect(result.playlists == snapshot.playlists)
+        #expect(result.genres == snapshot.genres)
+        #expect(result.lastSyncedAt != nil)
         let nextToken = try #require(await store.beginSync(for: next))
         #expect(await store.finishSync(LibraryMetadataSnapshot(songs: [Song(id: "song-1", title: "Raw")],
                                                                      includesNativeMetadata: true),

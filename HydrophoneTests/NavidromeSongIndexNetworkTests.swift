@@ -15,20 +15,6 @@ extension NavidromeClientNetworkTests {
         )
     }
 
-    @Test func songIndexCachesAndDoesNotRefetchOnRepeatCalls() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(Self.makeHandler(jwtExpiresIn: 3600))
-        let client = NavidromeClient(credentials: InMemoryCredentialStore(creds()), session: makeSession())
-        let index = songIndex(navidrome: client)
-
-        let first = try await index.songIndex()
-        let second = try await index.songIndex()
-
-        #expect(first.map(\.id) == second.map(\.id))
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 1) // second call served from cache, no refetch
-    }
-
     @Test func invalidateSongIndexForcesRefetchOnNextCall() async throws {
         await NavidromeMockProtocol.reset()
         await NavidromeMockProtocol.setHandler(Self.makeHandler(jwtExpiresIn: 3600))
@@ -41,26 +27,6 @@ extension NavidromeClientNetworkTests {
 
         let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
         #expect(songCallCount == 2)
-    }
-
-    /// PR #31 review, P1: a cache built for one server/account must not be
-    /// served to a different one after Settings changes the connection.
-    @Test func songIndexIsInvalidatedByCredentialChange() async throws {
-        await NavidromeMockProtocol.reset()
-        await NavidromeMockProtocol.setHandler(Self.makeHandler(jwtExpiresIn: 3600))
-        let store = InMemoryCredentialStore(creds(host: "https://old-server.example.com"))
-        let client = NavidromeClient(credentials: store, session: makeSession())
-        let index = songIndex(navidrome: client)
-
-        _ = try await index.songIndex()
-        try store.save(creds(host: "https://new-server.example.com", secret: "different-password"))
-        _ = try await index.songIndex()
-
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 2) // the credential swap must force a refetch, not reuse old-server's cache
-
-        let hosts = await NavidromeMockProtocol.requestedHosts(pathSuffix: "/api/song")
-        #expect(hosts == ["old-server.example.com", "new-server.example.com"])
     }
 
     /// PR #31 re-review, P1: replacing an in-flight build after a credential
@@ -107,52 +73,6 @@ extension NavidromeClientNetworkTests {
         #expect(hosts == ["old-server.example.com", "new-server.example.com"])
     }
 
-    /// PR #31 review, P2: overlapping callers arriving while a build is in
-    /// flight must coalesce onto it rather than each starting their own
-    /// full paginated walk.
-    @Test func concurrentSongIndexCallsCoalesceIntoOneWalk() async throws {
-        await NavidromeMockProtocol.reset()
-        let gate = Gate()
-        await NavidromeMockProtocol.setHandler(Self.gatedSongHandler(gate))
-        let client = NavidromeClient(credentials: InMemoryCredentialStore(creds()), session: makeSession())
-        let index = songIndex(navidrome: client)
-
-        async let first = index.songIndex()
-        async let second = index.songIndex()
-        // Let both callers reach the actor and observe the same in-flight
-        // build before the gated response is allowed to resolve.
-        await Self.waitUntilRequestSeen(pathSuffix: "/api/song")
-        await gate.open()
-
-        let (firstResult, secondResult) = try await (first, second)
-        #expect(firstResult.map(\.id) == secondResult.map(\.id))
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 1) // both callers shared one walk, not two
-    }
-
-    /// PR #31 review, P2: actor reentrancy means invalidation can run while a
-    /// build is awaiting its network response. That build's eventual
-    /// completion must not resurrect the cache it was told to drop, and a
-    /// caller arriving after invalidation must see a genuine refetch rather
-    /// than the stale in-flight result.
-    @Test func invalidationDuringInFlightBuildIsNotClobberedByItsCompletion() async throws {
-        await NavidromeMockProtocol.reset()
-        let gate = Gate()
-        await NavidromeMockProtocol.setHandler(Self.gatedSongHandler(gate))
-        let client = NavidromeClient(credentials: InMemoryCredentialStore(creds()), session: makeSession())
-        let index = songIndex(navidrome: client)
-
-        async let firstBuild = index.songIndex()
-        await Self.waitUntilRequestSeen(pathSuffix: "/api/song")
-        await index.invalidate() // runs while firstBuild is still awaiting the gated response
-        await gate.open()
-        _ = try await firstBuild
-
-        _ = try await index.songIndex() // must see a cache miss and refetch, not the retired build's result
-        let songCallCount = await NavidromeMockProtocol.count(pathSuffix: "/api/song")
-        #expect(songCallCount == 2)
-    }
-
     @Test func songIndexExcludesMissingFilesOnEveryPageAndRetry() async throws {
         await NavidromeMockProtocol.reset()
         let requests = SongIndexRequests()
@@ -195,38 +115,12 @@ extension NavidromeClientNetworkTests {
         #expect(ranges.sorted() == ["0:500", "1000:1500", "500:1000", "500:1000"])
     }
 
-    /// Polls the mock's request log until a request matching `pathSuffix` is
-    /// recorded. Recording happens as soon as `URLProtocol.startLoading`
-    /// fires, before the (possibly gated) handler runs, so this reliably
+    /// Polls the mock's request log until `host` has been asked for `pathSuffix`.
+    /// Recording happens before the (possibly gated) handler runs, so this
     /// observes "the request has started" without a fixed sleep.
-    private static func waitUntilRequestSeen(pathSuffix: String) async {
-        while await NavidromeMockProtocol.count(pathSuffix: pathSuffix) == 0 {
-            await Task.yield()
-        }
-    }
-
     private static func waitUntilRequestSeen(pathSuffix: String, host: String) async {
         while !(await NavidromeMockProtocol.requestedHosts(pathSuffix: pathSuffix).contains(host)) {
             await Task.yield()
-        }
-    }
-
-    /// A `/api/song` handler that blocks on `gate` before responding with a
-    /// single-song page, so a test can deterministically act while the
-    /// request is "in flight" without a real slow network call.
-    private static func gatedSongHandler(
-        _ gate: Gate
-    ) -> @Sendable (URLRequest) async -> NavidromeMockProtocol.Response {
-        { request in
-            let path = request.url?.path ?? ""
-            if path.hasSuffix("/auth/login") {
-                let jwt = Self.makeJWT(exp: Date().addingTimeInterval(3600).timeIntervalSince1970)
-                let body = #"{"token":"\#(jwt)","subsonicSalt":"s","subsonicToken":"t","username":"tim"}"#
-                return .init(status: 200, headers: ["Content-Type": "application/json"], body: Data(body.utf8))
-            }
-            await gate.wait()
-            let headers = ["Content-Type": "application/json", "X-Total-Count": "1"]
-            return .init(status: 200, headers: headers, body: Data(#"[{"id":"s1"}]"#.utf8))
         }
     }
 }

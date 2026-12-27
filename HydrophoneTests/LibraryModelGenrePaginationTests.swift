@@ -40,17 +40,12 @@ struct LibraryModelGenrePaginationTests {
             .init(count: 500, offset: 500),
             .init(count: 500, offset: 1_000)
         ])
-    }
 
-    @Test func aShortFirstPageCostsOneRequest() async {
+        // A short first page is already the end.
         await GenrePaginationMockProtocol.reset(songCount: 2)
-
-        let songs = await makeLibrary().songs(forGenre: "Chamber")
-
-        #expect(songs.map(\.id) == ["song-0", "song-1"])
-        #expect(await GenrePaginationMockProtocol.pageRequests() == [
-            .init(count: 500, offset: 0)
-        ])
+        let short = await makeLibrary().songs(forGenre: "Chamber")
+        #expect(short.map(\.id) == ["song-0", "song-1"])
+        #expect(await GenrePaginationMockProtocol.pageRequests() == [.init(count: 500, offset: 0)])
     }
 }
 
