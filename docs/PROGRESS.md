@@ -90,8 +90,8 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ## Test audit: the suite now follows the testing rule (2026-12-26) ✅
 
 - Every test was checked against the "Tests earn their place" rule from PR #175.
-  The suite went from **451 tests / 476 executions to 259 / 268**. No app code
-  changed.
+  The suite went from **451 tests / 476 executions to 259 / 268**. App behavior
+  is unchanged.
 - **43 tests merged** into a test they overlapped, with their assertions.
 - **149 tests removed.** Of these, 81 repeated another test, covered code the app
   never calls, or could not fail usefully. The rest guarded labels, layout, or
@@ -104,9 +104,9 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   failure is invisible in use. The random login salt test stays for that reason.
 - Kept although the rule does not name them: the two performer/conductor tests
   (#103), which live checks could never confirm.
-- `isAuthFailure` and `workMetadata(songId:)` now have no callers. They were left
-  in place, because this change is limited to tests.
-- **Known gaps, not addressed here:** WAV/AIFF decoding through
+- Removed `SubsonicError.isAuthFailure` and `LibrarySongIndex.workMetadata(songId:)`
+  at Tim's request. Only the removed tests called them.
+- **Known gaps, tracked in #177:** WAV/AIFF decoding through
   `ProgressiveAudioSource` (the crackle fix `788626e`), the songs and positions
   sent by playlist reorder and removal, multi-song drag order, when a play is
   recorded, seeking in untranscoded tracks, streams cut short (`43719f0`),
@@ -116,7 +116,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - Gate: clean unsigned build with zero compiler warnings; **259 tests / 268
   executions, 0 failures/skips**, run as two parallel parts (55 + 204 tests) in
   about 12 seconds; SwiftLint 0 violations; `git diff --check` clean. No live
-  check applies, because the app is unchanged.
+  check applies: the only app change is deleting two functions nothing called.
 
 ## Issue #105: album sort saved per album (2026-12-26) ✅
 
@@ -4496,7 +4496,7 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- ✅ Test audit (2026-12-26): tests only, no app change. Unsigned build zero
+- ✅ Test audit (2026-12-26): no change in app behavior. Unsigned build zero
   compiler warnings; **259 tests / 268 executions, 0 failures/skips**, run as two
   parallel parts. SwiftLint and diff checks clean.
 - ✅ Issue #105 (2026-12-26): unsigned build zero compiler warnings; **451 tests

@@ -338,12 +338,10 @@ confirmed-by-live-capture API facts live in the E3 epic (#11) and its spike
   not macOS aliases; unknown/custom formats retain the suffix without an
   inferred MIME label. Streaming, cache invalidation, and the existing
   `missing=false` filter are unchanged.
-- **Work/movement join onto `Song` (#45, epic #13):** `NavidromeClient`
-  exposes `workMetadata(songId:)` (#25, one song) and
-  `workInfo(forSongIds:)` (#45, many songs at once) against the same reusable
+- **Work/movement join onto `Song` (#45, epic #13):** `LibrarySongIndex`
+  exposes `workInfo(forSongIds:)` (many songs at once) against a reusable
   id dictionary, constructed once with each cached song-index snapshot.
-  `LibraryModel.joinWorkInfo(into:)`
-  calls the batch form and copies `work`/`movementName`/`movementNumber`/
+  `LibraryModel.joinWorkInfo(into:)` uses it and copies `work`/`movementName`/`movementNumber`/
   `movementTotal` onto the matching `Song` values, gated on
   an async `ConnectionModel.nativeFeaturesAvailable()` gate that waits for the
   launch-time probe or starts it when necessary — a no-op, with no native
