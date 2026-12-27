@@ -14,6 +14,12 @@ struct KeychainCredentialStoreTests {
         #expect(KeychainCredentialStore().service == Self.realService)
     }
 
+    /// The app hosts these tests. With the real store, every test run would
+    /// sign in to the real server. No Keychain call is made here.
+    @MainActor @Test func appHostingTestsNeverUsesTheSavedLogin() {
+        #expect(AppModel.makeCredentialStore() is InMemoryCredentialStore)
+    }
+
     @Test func savesReplacesAndClearsTheLogin() throws {
         let store = KeychainCredentialStore(service: Self.testPrefix + UUID().uuidString)
         // Stop here, before any Keychain call, unless the name is a throwaway.
