@@ -39,8 +39,8 @@ Issue #166 ✅ (observable artwork request lifecycle, bounded recovery, and
 stale memory/disk publication guards verified in rendered tests and live) ·
 Issue #107 ✅ (Work headers omit irrelevant disc numbers and retain disc
 qualification when the same Work genuinely spans discs) ·
-Issue #169 🚧 (now-playing display draws its own rounded rectangle at its
-neighbors' height, with no system capsule; Tim's live check pending) ·
+Issue #169 ✅ (now-playing display draws its own rounded rectangle at its
+neighbors' height, with no system capsule; checked live by Tim) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
@@ -86,7 +86,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #169: now-playing display shape on macOS 27 (2026-12-26) 🚧
+## Issue #169: now-playing display shape on macOS 27 (2026-12-26) ✅
 
 - **Cause:** not the LCD's corner radius, as the issue assumed. macOS 27 puts
   each toolbar item in a glass capsule and masks it to that shape. The 44pt LCD
@@ -107,12 +107,13 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   checked; they get the new height too.
 - Gate: clean unsigned build with zero compiler warnings; SwiftLint 0
   violations; diff check clean. Tests ran in parts: 66 of 66 window and defaults
-  tests passed, and 383 of 384 others. The one failure was
-  `ArtworkCacheTests.clearingWindowStopsPendingArtworkWithoutCancellingVisibleJoin`,
-  which hits its 2-second limit under load. It fails the same way in the same
-  run on `main`'s code, and the whole suite passes when run on its own (13 of
-  13). Follow-up worth filing: make that wait less sensitive to load.
-- Live verification in the app is pending Tim's manual check.
+  tests passed, and 383 of 384 others. The one failure was always an
+  `ArtworkCacheTests` wait hitting its 2-second limit:
+  `clearingWindowStopsPendingArtworkWithoutCancellingVisibleJoin` in most runs,
+  `replacingWindowDropsObsoletePendingArtwork` in the last. `main`'s code fails
+  the same way, and the whole suite passes on its own (13 of 13). Filed as #174.
+- Live, 2026-12-26: Tim ran the branch's Debug build on macOS 27.3 and approved
+  it for merge.
 
 ## Issue #170: sync status moved to the sidebar (2026-12-26) ✅
 
@@ -4436,10 +4437,10 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- 🚧 Issue #169 (2026-12-26): unsigned build zero compiler warnings; **450 tests /
-  475 executions** all pass, with `ArtworkCacheTests` run separately because one
-  of its tests times out on this loaded machine, on `main` too (see the entry).
-  SwiftLint and diff checks clean. **Live verification pending**, by hand, by Tim.
+- ✅ Issue #169 (2026-12-26): unsigned build zero compiler warnings; all **450
+  tests / 475 executions** have passed, but not in one run: a timing-sensitive
+  `ArtworkCacheTests` wait fails under load, on `main` too (#174). SwiftLint and
+  diff checks clean. Checked live by Tim on macOS 27.3.
 - ✅ Issue #170 (2026-12-26): unsigned build zero compiler warnings; complete
   suite **449 tests / 474 executions, 0 failures/skips**; SwiftLint and diff
   checks clean. Checked live by Tim on macOS 27.3 against his own server.
