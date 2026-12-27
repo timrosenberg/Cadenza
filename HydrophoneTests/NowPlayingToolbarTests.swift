@@ -3,9 +3,8 @@ import SwiftUI
 import Testing
 @testable import Hydrophone
 
-/// The now-playing "LCD" has to fit the capsule macOS 27 draws around each
-/// toolbar item, or the system stretches it past its neighbors and cuts off
-/// its contents (#169).
+/// The now-playing "LCD" draws its own rounded rectangle. macOS 27 must not put
+/// it in a glass capsule, which would cut off its corners and artwork (#169).
 @MainActor
 @Suite(.serialized)
 struct NowPlayingToolbarTests {
@@ -15,9 +14,9 @@ struct NowPlayingToolbarTests {
         if #available(macOS 27.0, *) { true } else { false }
     }
 
-    /// Looks up the system's capsule views by class name. If a later macOS
+    /// Looks up the system's toolbar views by class name. If a later macOS
     /// renames them this fails, which is the cue to re-check the LCD by eye.
-    @Test(.enabled(if: systemDrawsCapsules)) func lcdFillsACapsuleTheSameHeightAsItsNeighbors() async throws {
+    @Test(.enabled(if: systemDrawsCapsules)) func lcdHasNoSystemCapsuleAndLinesUpWithItsNeighbors() async throws {
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 1_180, height: 300),
                               styleMask: [.titled, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -30,33 +29,22 @@ struct NowPlayingToolbarTests {
         window.orderBack(nil)
         defer { window.orderOut(nil); window.contentView = nil }
 
-        var capsules: [NSRect] = []
+        var items: [NSRect] = []
         for _ in 0..<250 {
             window.layoutIfNeeded()
-            capsules = frames(ofClass: "NSToolbarPlatterView", in: window)
-            if capsules.count == 2 { break }
+            items = frames(ofClass: "ToolbarItemHostingView", in: window)
+            if items.count == 2 { break }
             try await Task.sleep(for: .milliseconds(20))
         }
-        try #require(capsules.count == 2)
-        let lcd = try #require(capsules.max { $0.width < $1.width })
-        let transport = try #require(capsules.min { $0.width < $1.width })
+        try #require(items.count == 2)
+        let lcd = try #require(items.max { $0.width < $1.width })
+
+        let capsules = frames(ofClass: "NSToolbarPlatterView", in: window)
+        #expect(capsules.count == 1, "only the transport controls get a capsule")
+        let transport = try #require(capsules.first)
+        #expect(!transport.intersects(lcd))
         #expect(lcd.height == transport.height)
         #expect(lcd.midY == transport.midY)
-
-        let contents = frames(ofClass: "ToolbarItemHostingView", in: window)
-        #expect(contents.contains(lcd), "the LCD covers its capsule exactly")
-    }
-
-    @Test func artworkClearsTheCapsulesCurve() {
-        let lcd = LCDGeometry.systemShaped
-        let capsuleRadius = lcd.height / 2
-        let artworkTop = (lcd.height - lcd.artworkSize) / 2
-        // The farthest point of the artwork's rounded corner from the center
-        // of the capsule's end must stay inside the capsule.
-        let across = capsuleRadius - (lcd.leadingPadding + lcd.artworkRadius)
-        let down = capsuleRadius - (artworkTop + lcd.artworkRadius)
-        #expect((across * across + down * down).squareRoot() + lcd.artworkRadius <= capsuleRadius - 2)
-        #expect(lcd.progressInset >= capsuleRadius)
     }
 
     private func frames(ofClass name: String, in window: NSWindow) -> [NSRect] {
@@ -72,7 +60,7 @@ private struct ToolbarFixture: View {
     var body: some View {
         Color.clear.toolbar {
             ToolbarItem(placement: .navigation) { TransportControls().padding(.horizontal, 8) }
-            ToolbarItem(placement: .principal) { NowPlayingDisplay() }
+            NowPlayingToolbarItem()
         }
     }
 }
