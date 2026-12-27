@@ -147,7 +147,7 @@ Hydrophone/
   Networking/     Endpoint map, DTOs (SubsonicModels), envelope
                   (SubsonicResponse), SubsonicError, NavidromeModels
                   (NavidromeError/Token/DTOs)
-  Playback/       PlaybackService, ProgressiveAudioSource, DataStreamLoader,
+  Playback/       PlaybackService, ProgressiveAudioSource, DataStreamLoader, ReadAheadFeed,
                   AudioStreamSource (protocol), AudioOutputDevices,
                   PlaybackEvent
   Services/       SubsonicClient, NavidromeClient, CredentialStore,

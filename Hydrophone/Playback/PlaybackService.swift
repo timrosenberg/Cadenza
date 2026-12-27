@@ -124,7 +124,7 @@ actor PlaybackService {
     }
 
     private var decodeTask: Task<Void, Never>?
-    /// Wakes a throttled decode loop (see `throttleReadAhead`): resumed when
+    /// Wakes a throttled decode loop (see `ReadAheadFeed`): resumed when
     /// a buffer finishes playing or the timeline is torn down. One slot is
     /// enough — at most one decode loop exists at a time, and all access is
     /// actor-isolated. `Task.cancel()` cannot interrupt a checked
@@ -334,21 +334,13 @@ extension PlaybackService {
     /// Stream the URL's bytes into the decoder, bounded by the read-ahead
     /// throttle; stops early on cancellation, a newer timeline, or a decoder
     /// that has already declared the stream undecodable.
-    /// Parse at most this many bytes between read-ahead checks. URLSession
-    /// can deliver jumbo coalesced chunks (seen right after a suspend/resume
-    /// cycle: ~4 MB ≈ 2+ minutes of mp3 in one callback); parsing one whole
-    /// would blow far past the read-ahead cap in a single step — and the
-    /// resulting minutes-long transfer suspension outlived the server's idle
-    /// timeout, truncating the track. Slicing keeps the cap honest and the
-    /// suspend windows short (~7 s).
-    private static let parseSliceBytes = 64 * 1024
-
     private func pump(url: URL, into source: ProgressiveAudioSource,
                       spanArrayIndex: Int, gen: Int) async {
         let loader = DataStreamLoader()
+        let feed = readAheadFeed(loader: loader, source: source, spanArrayIndex: spanArrayIndex, gen: gen)
         var first = true
         do {
-            stream: for try await chunk in loader.stream(from: url) {
+            for try await chunk in loader.stream(from: url) {
                 if first {
                     first = false
                     // What actually came down the wire — the server may ignore
@@ -356,20 +348,10 @@ extension PlaybackService {
                     let magic = chunk.prefix(8).map { String(format: "%02x", $0) }.joined()
                     Self.log.info("stream first bytes: \(magic, privacy: .public)")
                 }
-                var start = chunk.startIndex
-                while start < chunk.endIndex {
-                    if gen != generation || Task.isCancelled { break stream }
-                    await throttleReadAhead(loader: loader, source: source,
-                                            spanArrayIndex: spanArrayIndex, gen: gen)
-                    if gen != generation || Task.isCancelled { break stream }
-                    let end = min(start + Self.parseSliceBytes, chunk.endIndex)
-                    source.parse(chunk.subdata(in: start..<end))
-                    start = end
-                    // Undecodable stream (e.g. AAC-in-MP4): no point
-                    // downloading the rest; the failure surfaces after
-                    // finish().
-                    if source.failureMessage != nil { break stream }
-                }
+                // Stops early on a newer timeline, or on an undecodable stream
+                // (e.g. AAC-in-MP4): no point downloading the rest; the
+                // failure surfaces after finish().
+                guard await feed.feed(chunk) else { break }
             }
         } catch {
             if gen == generation {
@@ -422,12 +404,29 @@ extension PlaybackService {
 
     // MARK: - Bounded read-ahead
 
-    /// Cap how far decoding/scheduling runs ahead of the playhead. Both are well
-    /// above the pre-roll so playback starts and never starves, but small enough
-    /// to avoid scheduling a whole track in one burst (which starved the audio IO
-    /// thread → a dropped cycle → a click) and to bound memory.
-    private var maxReadAheadFrames: AVAudioFramePosition { AVAudioFramePosition(canonicalFormat.sampleRate * 15) }
-    private var minReadAheadFrames: AVAudioFramePosition { AVAudioFramePosition(canonicalFormat.sampleRate * 8) }
+    /// Connects `ReadAheadFeed`, which owns the limits, to this track's download,
+    /// decoder, and playback position.
+    private func readAheadFeed(loader: DataStreamLoader, source: ProgressiveAudioSource,
+                               spanArrayIndex: Int, gen: Int) -> ReadAheadFeed {
+        ReadAheadFeed(
+            isCurrent: { gen == self.generation && !Task.isCancelled },
+            secondsAhead: {
+                Double(self.readAheadFrames(including: source, spanArrayIndex: spanArrayIndex))
+                    / self.canonicalFormat.sampleRate
+            },
+            pauseDownload: { seconds in
+                Self.log.debug("""
+                    read-ahead throttle engaged at \(seconds, format: .fixed(precision: 1), privacy: .public)s
+                    """)
+                loader.pause()
+            },
+            resumeDownload: { loader.resume() },
+            wakeOnProgress: { self.drainSignal = $0 },
+            parse: { data in
+                source.parse(data)
+                return source.failureMessage == nil
+            })
+    }
 
     /// Frames decoded but not yet played (the true buffered look-ahead):
     /// what's scheduled on the node beyond the playhead, plus what `source`
@@ -585,28 +584,6 @@ extension PlaybackService {
 // MARK: - Scheduling
 
 extension PlaybackService {
-    /// Back-pressure: once we're `maxReadAheadFrames` ahead, pause the network
-    /// transfer and decoding until playback drains the buffer to
-    /// `minReadAheadFrames`, then resume. Suspending frees the actor so
-    /// scheduling, buffer completions, and position ticks keep running.
-    private func throttleReadAhead(loader: DataStreamLoader, source: ProgressiveAudioSource,
-                                   spanArrayIndex: Int, gen: Int) async {
-        let ahead = readAheadFrames(including: source, spanArrayIndex: spanArrayIndex)
-        guard ahead >= maxReadAheadFrames else { return }
-        let seconds = Double(ahead) / canonicalFormat.sampleRate
-        Self.log.debug("read-ahead throttle engaged at \(seconds, format: .fixed(precision: 1), privacy: .public)s")
-        loader.pause()
-        // A drain signal is a hint, not a guarantee — the loop re-checks its
-        // condition, so a spurious wake just suspends again. Scheduling moves
-        // frames from pending to scheduled without changing the total, so
-        // only playback progress (bufferCompleted) releases the loop.
-        while gen == generation, !Task.isCancelled,
-              readAheadFrames(including: source, spanArrayIndex: spanArrayIndex) >= minReadAheadFrames {
-            await withCheckedContinuation { drainSignal = $0 }
-        }
-        loader.resume()
-    }
-
     private func signalDrain() {
         drainSignal?.resume()
         drainSignal = nil

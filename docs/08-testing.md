@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 270 test cases; 286 executions including parameters)
+## Current suite (Swift Testing, 271 test cases; 287 executions including parameters)
 
 One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
 adding a test: it guards against data loss, a playback or sync failure, a leaked
@@ -140,6 +140,12 @@ is final.
 `PlayQueueTests` covers saving and restoring the play queue. One test holds an
 older save open, skips to the next track, and checks that the newer save still
 lands last. It was observed failing with the wait between saves removed.
+
+`ReadAheadFeedTests` hands the download loop 4 MB of data at once, with a pretend
+decoder and playback position (#185). Decoding must stay within about 17 seconds
+of playback, the download must resume at about 8 seconds, and every byte must be
+decoded in order. It does not cover how `PlaybackService` measures the audio
+still waiting, or a real server or audio engine.
 
 `QueueEditingTests` covers edits to Up Next. It also covers dropping several
 songs that arrive out of order: into an empty Up Next, into the middle of a
