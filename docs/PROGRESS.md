@@ -87,6 +87,22 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #178: playlist edits send the right songs and positions (2026-12-26) ✅
+
+- Two new tests in `PlaylistDetailViewTests` edit a playlist through its row menu
+  and read the request that goes out. The playlist holds the same song twice.
+- **Remove from Playlist** on the second copy sends that copy's position.
+- **Move Down** on the second copy sends every song, in the new order. This
+  request replaces the whole playlist, so a missing song would be lost.
+- No bug was found. App code is unchanged.
+- Each check was seen to fail with the app broken on purpose:
+  - Removing by song ID sent position 0 when 2 was chosen.
+  - Dropping repeated songs from a reorder sent three songs of four.
+  - Sending the order from before the move sent the old order.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **261 tests / 270 executions, 0 failures/skips**;
+  SwiftLint 0 violations. No live check applies: no app code changed.
+
 ## Test audit: the suite now follows the testing rule (2026-12-26) ✅
 
 - Every test was checked against the "Tests earn their place" rule from PR #175.
