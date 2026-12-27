@@ -109,6 +109,11 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`DecodeContinuityTests` streams generated audio through the real decoder in small
+chunks. AAC is checked for jumps between samples. WAV and AIFF are lossless, so
+every decoded sample must match the original, at full length and in buffers of
+about one second. The WAV and AIFF chunks end partway through audio frames.
+
 `PlayerQueueTests` checks when a play is counted (#181): at half of a short
 track, at 4 minutes of a long one, once per play, and never under 30 seconds. It
 turns play reporting on through the in-memory argument domain, so the saved

@@ -87,6 +87,32 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #182: WAV and AIFF decoding is now tested (2026-12-26) ✅
+
+- WAV and AIFF tracks once crackled (`788626e`). No automatic test ran either
+  format through the app's own decoder.
+- `DecodeContinuityTests` now generates a three-second file in each format and
+  streams it through `ProgressiveAudioSource` in 1,021-byte chunks. That size
+  makes chunks end partway through audio frames.
+- Both formats are lossless, so the test compares every decoded sample with the
+  original. It also checks the full length, and that the audio arrives in buffers
+  of about one second.
+- The two older tests in the suite now share its file and streaming helpers. Their
+  checks are unchanged.
+- **Seen to fail:** four faults were put into the decoder, one at a time.
+  The new test failed each time.
+  - The original bug, PCM wrapped in a compressed buffer, stopped the test run with
+    the AVFoundation assertion named in `788626e`.
+  - The other original cause, many tiny buffers, gave 908 buffers against a limit
+    of 4.
+  - A zeroed frame in each batch gave a sample error of 0.5 against a limit of
+    0.001.
+  - One dropped frame per batch gave 131,392 frames, where 132,300 were expected.
+- Gate: unsigned build with no new compiler warnings and one existing warning in
+  `ArtworkCacheTests`; **260 tests / 270 executions, 0 failures/skips** in one run;
+  SwiftLint 0 violations; `git diff --check` clean. No live check applies: no app
+  code changed.
+
 ## Issue #181: tests for when a play is counted (2026-12-26) ✅
 
 - `PlayerQueueTests` now checks the rule the app uses to record a play. No app
@@ -4552,6 +4578,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- ✅ Issue #182 (2026-12-26): tests only. Unsigned build with no new compiler
+  warnings; **260 tests / 270 executions, 0 failures/skips**. SwiftLint and diff
+  checks clean.
 - ✅ Test audit (2026-12-26): no change in app behavior. Unsigned build zero
   compiler warnings; **259 tests / 268 executions, 0 failures/skips**, run as two
   parallel parts. SwiftLint and diff checks clean.
