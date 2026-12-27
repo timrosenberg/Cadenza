@@ -130,6 +130,13 @@ is final.
 older save open, skips to the next track, and checks that the newer save still
 lands last. It was observed failing with the wait between saves removed.
 
+`QueueEditingTests` covers edits to Up Next. It also covers dropping several
+songs that arrive out of order: into an empty Up Next, into the middle of a
+filled one, and onto a playlist. The tests call the functions the drop handlers
+call, and check the final queue or the song IDs in the playlist request. They do
+not perform a drag, so they would not notice a handler that stopped calling its
+function.
+
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out
