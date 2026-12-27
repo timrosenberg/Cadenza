@@ -101,6 +101,9 @@ protocol AudioStreamSource: AnyObject {
 
 Hardening that landed after the decision (see `PROGRESS.md` for the full
 forensics): the converter tail is flushed at end-of-stream (`flushDecoder`);
+the last block of a FLAC file, which Apple's parser holds until it sees another
+block header, is released by replaying the file's first header
+(`releaseLastFlacBlock`, #189);
 linear-PCM sources (WAV/AIFF) are wrapped in `AVAudioPCMBuffer` (an
 `AVAudioCompressedBuffer` is invalid for PCM and decoded to garbage);
 per-batch decoder outputs are **consolidated into ~1-second buffers** so a

@@ -44,6 +44,8 @@ neighbors' height, with no system capsule; checked live by Tim) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
 Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
+Issue #189 ✅ (streamed FLAC tracks decode to their full length; checked by ear
+by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -86,6 +88,31 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #189: streamed FLAC tracks play to the end (2026-12-26) ✅
+
+- Every FLAC track played without transcoding lost its last block. That was about
+  73 to 105 ms in the files measured for the issue.
+- Cause: Apple's `AudioFileStream` parser emits a FLAC block only after it sees
+  the header of the next one. The last block has no next one.
+- Fix: `ProgressiveAudioSource.finish` replays the file's own first header, so the
+  parser releases the last block. A made-up header does not work: the parser
+  ignores it for mono files.
+- `FlacStreamingTests` now requires the exact frame count. It fails on the old
+  code and passes on the new.
+- Also checked outside the suite, with the real decoder at four chunk sizes.
+  Files from `flac`, `ffmpeg`, and Apple's encoder matched `AVAudioFile` on frame
+  count and on every sample. They covered mono, silence, 24-bit/96 kHz, and very
+  short files.
+- A file cut off partway releases no partial block, so a dropped connection adds
+  no noise.
+- **Still short:** a FLAC file with an ID3v1 tag added after the audio loses its
+  last block, as before. The parser rejects the block because the tag follows it.
+- **Found, not fixed:** a 6-channel FLAC file decoded to no audio in the same
+  check, before and after this change.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **265 tests / 281 executions, 0 failures/skips** after
+  merging `main`; SwiftLint 0 violations. Checked by ear by Tim.
 
 ## Seeking in untranscoded tracks is now tested (#183, 2026-12-26) ✅
 
@@ -4598,6 +4625,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- ✅ Issue #189 (2026-12-26): unsigned build zero compiler warnings; **265 tests
+  / 281 executions, 0 failures/skips**; SwiftLint 0 violations. Checked by ear by
+  Tim.
 - ✅ Issue #182 (2026-12-26): tests only. Unsigned build with no new compiler
   warnings; **260 tests / 270 executions, 0 failures/skips**. SwiftLint and diff
   checks clean.

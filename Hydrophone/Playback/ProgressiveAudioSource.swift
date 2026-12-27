@@ -101,6 +101,7 @@ final class ProgressiveAudioSource: AudioStreamSource {
     }
 
     func finish() {
+        releaseLastFlacBlock()
         drainPendingPackets()
         flushDecoder()
         flushAccum()
@@ -120,6 +121,17 @@ final class ProgressiveAudioSource: AudioStreamSource {
 
     private static let transcodeHint =
         "Turn on \"Transcode on the server\" in Settings → Playback to play it."
+
+    /// The FLAC parser only emits a block once it sees the next block's header,
+    /// so the last block of a file never comes out on its own. Replaying the
+    /// file's first header marks where the last block ends. The parser still
+    /// verifies the block, so a transfer cut off mid-block releases nothing.
+    private func releaseLastFlacBlock() {
+        guard let header = flacHeader else { return }
+        // Padded because the parser waits for a few bytes past the header, and
+        // a silent block can be shorter than that.
+        parse(header + Data(count: 32))
+    }
 
     /// Drain any PCM the decoder/converter is still holding (codec latency) by
     /// running one final conversion with `.endOfStream`. Without this the tail of
@@ -245,6 +257,7 @@ final class ProgressiveAudioSource: AudioStreamSource {
             return
         }
 
+        isFlacFile = fileFormat == kAudioFileFLACType
         sourceFormat = source
         if let chooseOutput {
             outputFormat = chooseOutput(source)
@@ -267,6 +280,10 @@ final class ProgressiveAudioSource: AudioStreamSource {
     }
     private var pendingPackets: [PendingPackets] = []
 
+    private var isFlacFile = false
+    /// The start of a FLAC file's first block, which holds its header (at most
+    /// 16 bytes). See `releaseLastFlacBlock`.
+    private var flacHeader: Data?
 }
 
 // MARK: - Input building & conversion (outside the parser callbacks)
@@ -331,6 +348,10 @@ private extension ProgressiveAudioSource {
         let descriptions = packetDescriptions.map {
             Array(UnsafeBufferPointer(start: $0, count: Int(numberPackets)))
         } ?? []
+        if isFlacFile, flacHeader == nil, let first = descriptions.first {
+            flacHeader = Data(bytes: inputData + Int(first.mStartOffset),
+                              count: min(16, Int(first.mDataByteSize)))
+        }
         pendingPackets.append(PendingPackets(
             bytes: Data(bytes: inputData, count: Int(numberBytes)),
             descriptions: descriptions,

@@ -79,9 +79,9 @@ struct FlacStreamingTests {
         let (channels, source) = await decode(flac)
         let decoded = AVAudioFramePosition(channels[0].count)
         #expect(source.failureMessage == nil)
-        // Everything (minus at most a trailing converter block) must decode —
-        // the corruption bug yielded well under 10% of the file.
-        #expect(decoded > expectedFrames - 8_192)
+        // Every frame must decode. The corruption bug yielded well under 10% of
+        // the file, and the parser holds back the last block (#189).
+        #expect(decoded == expectedFrames)
         // The read-ahead throttle counts on this: every frame the consumer
         // receives was counted at yield time, synchronously with parse().
         #expect(source.yieldedFrames == decoded)
