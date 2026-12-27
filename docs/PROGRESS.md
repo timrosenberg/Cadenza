@@ -39,8 +39,8 @@ Issue #166 ✅ (observable artwork request lifecycle, bounded recovery, and
 stale memory/disk publication guards verified in rendered tests and live) ·
 Issue #107 ✅ (Work headers omit irrelevant disc numbers and retain disc
 qualification when the same Work genuinely spans discs) ·
-Issue #170 🚧 (sync status moved from the toolbar to the sidebar and extended to
-the whole sync; hermetic gate passes, Tim's live check pending) ·
+Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
+the whole sync; checked live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -84,7 +84,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #170: sync status moved to the sidebar (2026-12-26) 🚧
+## Issue #170: sync status moved to the sidebar (2026-12-26) ✅
 
 - **Cause of the missing toolbar status:** macOS 27 places each toolbar item in
   an `NSGlassEffectView` and masks it to a capsule at composite time. The #102
@@ -110,9 +110,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - Gate: clean unsigned build with zero compiler warnings; **449 tests / 474
   executions, 0 failures/skips**, run as two parallel halves (65 + 384 tests);
   SwiftLint 0 violations; `git diff --check` clean.
-- Live verification is pending Tim's manual check on macOS 27.3: launch with and
-  without saved data, Scan Library, and dropping tracks on a playlist while the
-  line is showing.
+- Live, 2026-12-26: Tim ran the branch's Debug build on macOS 27.3 against his
+  own Navidrome server, with saved library data present, and approved the
+  changes. A first sync with no saved data ("Loading songs…" and the climbing
+  count) is covered by the hermetic tests only.
 - Follow-up for #169: the same capsule mask also cuts the LCD's own corners, so
   changing `LCD.cornerRadius` alone may not fix that mismatch.
 
@@ -4405,9 +4406,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- 🚧 Issue #170 (2026-12-26): unsigned build zero compiler warnings; complete
+- ✅ Issue #170 (2026-12-26): unsigned build zero compiler warnings; complete
   suite **449 tests / 474 executions, 0 failures/skips**; SwiftLint and diff
-  checks clean. **Live verification pending**, by hand, by Tim.
+  checks clean. Checked live by Tim on macOS 27.3 against his own server.
 - ✅ Issue #107 (2026-09-07): unsigned build zero compiler warnings; complete
   serial suite **439 tests / 462 executions, 0 failures/skips**; real-server
   Bach and Mahler album checks confirmed both plain single-disc Work headers
