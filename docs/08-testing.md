@@ -109,6 +109,17 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`KeychainCredentialStoreTests` saves, replaces, loads, and clears a fake login in
+the real Keychain (#179). It uses a new throwaway service name each run, and
+stops before any Keychain call if that name could be the real one. It deletes its
+item even when it fails. **Never run a test against `app.hydrophone.credentials`:**
+that is the saved login. A second test checks that the app still uses that name,
+without touching the Keychain.
+
+The app is the test host, so it starts up during every test run and looks for the
+saved login. Set `TEST_RUNNER_HYDROPHONE_SCREENSHOT_FRESH=1` when running
+`xcodebuild` to make the host start with an empty in-memory login instead.
+
 `FlacStreamingTests` streams a generated FLAC file through the real decoder in
 small chunks. It checks that decoding does not stop partway. It also checks that
 a seek in an untranscoded track starts on the exact frame, using a seek point
