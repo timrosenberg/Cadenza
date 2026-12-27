@@ -109,6 +109,11 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`FlacStreamingTests` streams a generated FLAC file through the real decoder in
+small chunks. It checks that decoding does not stop partway. It also checks that
+a seek in an untranscoded track starts on the exact frame, using a seek point
+inside a decoded buffer.
+
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out
