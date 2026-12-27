@@ -61,23 +61,13 @@ struct NowPlayingDisplay: View {
     @AppStorage("showUpNext") private var showUpNext = false
     @State private var hovering = false
 
-    /// LCD geometry. The artwork is inset by the same amount on its leading,
-    /// top and bottom sides, and its corners are **concentric** with the
-    /// panel's: innerRadius = outerRadius − inset, so the two curves share a
-    /// center and the gap between them stays optically even around the corner.
-    private enum LCD {
-        static let height: CGFloat = 44
-        static let cornerRadius: CGFloat = 10
-        static let artworkInset: CGFloat = 5
-        static var artworkSize: CGFloat { height - 2 * artworkInset }         // 34
-        static var artworkRadius: CGFloat { cornerRadius - artworkInset }     // 5
-    }
+    private let lcd = LCDGeometry.current
 
     var body: some View {
         HStack(spacing: 11) {
             ArtworkView(coverArt: player.currentTrack?.coverArt,
                         cacheKey: player.currentTrack?.artworkKey,
-                        size: LCD.artworkSize, cornerRadius: LCD.artworkRadius)
+                        size: lcd.artworkSize, cornerRadius: lcd.artworkRadius)
                 .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
 
             VStack(spacing: 1) {
@@ -96,11 +86,9 @@ struct NowPlayingDisplay: View {
                     .layoutPriority(1)
             }
         }
-        // Leading matches the artwork's concentric inset; trailing keeps the
-        // roomier gap the time text wants.
-        .padding(.leading, LCD.artworkInset)
-        .padding(.trailing, 11)
-        .frame(height: LCD.height)
+        .padding(.leading, lcd.leadingPadding)
+        .padding(.trailing, lcd.trailingPadding)
+        .frame(height: lcd.height)
         // Flexible up to 560pt, but with a restrained ideal width: the unified
         // toolbar lays principal items out at their ideal size, and an ideal
         // that only fits on wide windows shoves the trailing items (or the LCD
@@ -116,7 +104,7 @@ struct NowPlayingDisplay: View {
         // level let the bar's square end poke out of the rounded corner.
         .background {
             ZStack(alignment: .bottomLeading) {
-                RoundedRectangle(cornerRadius: LCD.cornerRadius)
+                lcd.shape
                     .fill(Color.black.opacity(0.30)
                         .shadow(.inner(color: .black.opacity(0.45), radius: 2.5, y: 1)))
                 // Playback progress as a hairline along the LCD's bottom edge.
@@ -126,14 +114,19 @@ struct NowPlayingDisplay: View {
                         .frame(width: geo.size.width * progressFraction, height: 2)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
+                .padding(.horizontal, lcd.progressInset)
             }
-            .clipShape(RoundedRectangle(cornerRadius: LCD.cornerRadius))
+            .clipShape(lcd.shape)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: LCD.cornerRadius)
-                .strokeBorder(.white.opacity(hovering ? 0.22 : 0.10), lineWidth: 0.5)
+            if lcd.drawsOutline {
+                lcd.shape.strokeBorder(.white.opacity(hovering ? 0.22 : 0.10), lineWidth: 0.5)
+            } else {
+                // No edge of our own to brighten, so hover lifts the whole face.
+                lcd.shape.fill(.white.opacity(hovering ? 0.05 : 0)).allowsHitTesting(false)
+            }
         }
-        .contentShape(RoundedRectangle(cornerRadius: LCD.cornerRadius))
+        .contentShape(lcd.shape)
         .onTapGesture {
             // The panel is only relevant while something is playing or queued.
             // withAnimation: the inspector, the split columns, and this
@@ -164,6 +157,44 @@ struct NowPlayingDisplay: View {
         guard player.currentTrack != nil, player.duration > 0 else { return 0 }
         return min(max(player.position / player.duration, 0), 1)
     }
+}
+
+/// The LCD's size and shape, which depend on who draws the toolbar item.
+struct LCDGeometry {
+    let height: CGFloat
+    /// 0 where the system cuts the shape.
+    let cornerRadius: CGFloat
+    let artworkSize: CGFloat
+    let artworkRadius: CGFloat
+    let leadingPadding: CGFloat
+    let trailingPadding: CGFloat
+    /// Keeps both ends of the progress hairline clear of the curved corners.
+    let progressInset: CGFloat
+
+    var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius) }
+    var drawsOutline: Bool { cornerRadius > 0 }
+
+    static var current: LCDGeometry {
+        if #available(macOS 27.0, *) { systemShaped } else { selfDrawn }
+    }
+
+    /// macOS 27 puts every toolbar item in a glass capsule and masks it to
+    /// that shape (#169). The LCD fills the item edge to edge and draws no
+    /// corners or outline, so its shape is always the same as its neighbors'.
+    /// `height` is the standard toolbar item height: anything taller stretches
+    /// the capsule past the others and sits off-center inside it.
+    static let systemShaped = LCDGeometry(
+        height: 36, cornerRadius: 0, artworkSize: 28, artworkRadius: 5,
+        leadingPadding: 10, trailingPadding: 16, progressInset: 18
+    )
+
+    /// Earlier systems leave the outline to us. The artwork is inset equally
+    /// on its leading, top and bottom sides, and its corners are concentric
+    /// with the panel's (inner radius = outer radius − inset).
+    static let selfDrawn = LCDGeometry(
+        height: 44, cornerRadius: 10, artworkSize: 34, artworkRadius: 5,
+        leadingPadding: 5, trailingPadding: 11, progressInset: 0
+    )
 }
 
 // MARK: - Volume (trailing)
