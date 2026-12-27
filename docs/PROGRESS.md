@@ -99,7 +99,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - The test was seen to fail with the skip turned off (nothing was dropped), and
   with the wrong end of that buffer kept (the first sample was wrong).
 - No app code changed.
-- **Found, not fixed:** the last block of a FLAC file never decodes when it is
+- **Found, not fixed (#189):** the last block of a FLAC file never decodes when it is
   streamed. The loss was about 73 to 105 ms in the files tried, including ones
   made with `flac` and `ffmpeg`. Apple's file reader returns every frame of the
   same files. The new test compares two streamed decodes, so it does not cover
