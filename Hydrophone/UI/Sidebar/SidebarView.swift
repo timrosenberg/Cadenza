@@ -63,6 +63,17 @@ struct SidebarView: View {
         }
         .background(ListSelectionHighlightDisabler())
         .background(ListReselectMonitor(onReselect: onReselect))
+        // An inset, not an overlay: the list's scroll range grows with it, so
+        // the last playlist can always scroll clear of the status line.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let status = LibrarySyncStatus.current(connection: connection, library: library) {
+                LibrarySyncStatusLabel(status: status)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+            }
+        }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         // Drop the automatic sidebar-toggle (we want the sidebar always visible).
         .toolbar(removing: .sidebarToggle)

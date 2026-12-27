@@ -12,7 +12,7 @@ struct SongsView: View {
             if showColumnBrowser {
                 ColumnBrowserView()
             } else if library.songs.isEmpty, library.songsAreLoading {
-                SongsLoadingProgress(songCount: 0)
+                SongsLoadingProgress()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 0) {
@@ -47,26 +47,10 @@ struct SongsView: View {
     }
 }
 
-/// Compact spinner + status text ("Loading songs…" / "N songs loaded").
-/// Serves as the centered placeholder here before the flat Songs table's
-/// first page is renderable, and — since the underlying load is app-wide,
-/// not Songs-view-scoped — is reused in the toolbar (`NowPlayingToolbar`)
-/// to reflect the same state regardless of which page is active (#102).
+/// Centered placeholder shown before the flat Songs table's first page is
+/// renderable. The app-wide sync status lives in the sidebar (#170).
 struct SongsLoadingProgress: View {
-    let songCount: Int
-
-    var statusText: String {
-        songCount == 0 ? "Loading songs…" : "\(songCount.formatted()) songs loaded"
-    }
-
     var body: some View {
-        HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
-            Text(statusText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(statusText)
+        LibrarySyncStatusLabel(status: .loadingSongs(count: 0))
     }
 }

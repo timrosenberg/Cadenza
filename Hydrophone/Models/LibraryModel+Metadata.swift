@@ -1,6 +1,8 @@
 import Foundation
 
 extension LibraryModel {
+    enum MetadataReadiness { case waiting, ready, disconnected }
+
     func metadataAllowsLoading() async -> Bool {
         switch metadataReadiness {
         case .ready: return true
@@ -14,6 +16,7 @@ extension LibraryModel {
         playlistReloadRevisions = [:]
         metadataRefreshTask?.cancel()
         metadataRefreshTask = nil
+        isRefreshingMetadata = false
         metadataWriteTask?.cancel()
         metadataWriteTask = nil
         metadataSession = nil
@@ -85,8 +88,12 @@ extension LibraryModel {
         let generation = librarySessionGeneration
         guard let credentials = await client.currentCredentials, generation == librarySessionGeneration,
               metadataRefreshTask == nil else { return }
+        isRefreshingMetadata = true
         metadataRefreshTask = Task { [weak self] in
             await self?.runMetadataRefresh(using: credentials)
+            // A retired session already cleared the flag, and a newer one owns it.
+            guard let self, generation == self.librarySessionGeneration else { return }
+            self.isRefreshingMetadata = false
         }
     }
 

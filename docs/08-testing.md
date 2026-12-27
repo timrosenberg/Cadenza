@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 439 test cases; 462 executions including parameters)
+## Current suite (Swift Testing, 449 test cases; 474 executions including parameters)
 
 `AuthTests` · `RequestBuildingTests` · `DecodingTests` · `ConnectionTests` ·
 `ConnectionModelNativeFeaturesTests` · `PlaylistEndpointTests` ·
@@ -115,8 +115,15 @@ audio hardware.
 `SubsonicAllSongsTests` ·
 `TrackTableLargeLibraryTests` · `ColumnBrowserSelectionTests` · `ColumnBrowserLibraryTests` ·
 `NativeSongMappingTests` · `ComposerSongLiveTests` (opt-in) ·
-`SidebarSelectionTests` · `ListScrollMemoryTests` ·
+`SidebarSelectionTests` · `SidebarSyncStatusTests` · `ListScrollMemoryTests` ·
 `LiveDecodeTests` (opt-in) · `NavidromeLiveTests` (opt-in).
+
+`LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
+holds the stubbed server at each stage of a cold sync, a warm sync, and a server
+scan. It checks the reported status at each stage, that it never blinks out
+between stages, and that failure, disconnect, and a replaced connection all
+leave it correct. `SidebarSyncStatusTests` renders the real sidebar with a
+scrolling playlist list and checks the line's position and the list's inset.
 
 `TrackTableHeaderTests` renders the AppKit table and header, drives the same
 divider drag loop as a user, and verifies that widening one column preserves

@@ -121,9 +121,12 @@ final class LibraryModel {
     let metadata: (any MetadataPersistence)?
     @ObservationIgnored var metadataSession: MetadataSession?
     @ObservationIgnored var metadataRefreshTask: Task<Void, Never>?
+    /// Whether `metadataRefreshTask` is still working. The task itself stays
+    /// set after it finishes (it marks the session as refreshed), so it can't
+    /// answer this.
+    var isRefreshingMetadata = false
     @ObservationIgnored var metadataWriteTask: Task<Void, Never>?
     @ObservationIgnored var metadataWaiters: [CheckedContinuation<Bool, Never>] = []
-    enum MetadataReadiness { case waiting, ready, disconnected }
     var metadataReadiness: MetadataReadiness
     var seededSongs = false
     var seededAlbums = false

@@ -122,14 +122,12 @@ struct TrackTableLargeLibraryTests {
         #expect(coordinator.scrollRestored)
     }
 
-    @Test func loadingProgressRendersActivityAndThePublishedSongCount() {
-        let progress = SongsLoadingProgress(songCount: 500)
-        let view = NSHostingView(rootView: progress)
+    @Test func loadingPlaceholderRendersActivity() {
+        let view = NSHostingView(rootView: SongsLoadingProgress())
         view.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
         view.layoutSubtreeIfNeeded()
 
         #expect(findSubview(NSProgressIndicator.self, in: view) != nil)
-        #expect(progress.statusText == "500 songs loaded")
     }
 
     @Test func incomingSortedPagesPreserveTheSelectedSongAndPlaybackTarget() async throws {
