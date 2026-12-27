@@ -512,35 +512,24 @@ consolidating now.
   and `NavidromeSongIndexNetworkTests`/`NavidromeComposerSongLookupTests`
   (both already-established "shares this suite without growing its main
   file" extensions) migrated the same way; token-reuse cases stayed on
-  `NavidromeClient` unchanged. `ConnectionModelNativeFeaturesTests`'s scan
-  test was rewritten as `startLibraryScanFiresLibraryInvalidationHandlerOnce`
-  — `ConnectionModel` no longer touches a song cache directly, so it now
-  just proves the handler fires; `LibrarySongIndex`'s own tests cover that
-  `invalidate()` actually clears state.
+  `NavidromeClient` unchanged. `SubsonicAllSongsTests`'s scan test proves that
+  a scan fires the invalidation handler and forces a fresh walk.
 - New `CredentialScopedCacheTests.swift`: hermetic, endpoint-agnostic,
   trivial mock `build` closure — cache-hit reuse, credential-mismatch
   rebuild, concurrent-caller coalescing, explicit invalidate, a superseded
   build's stale completion cannot repopulate the cache, and an uncacheable
   (`cacheable: false`) result is returned but not cached.
-- New `LibraryModelResetTests.swift`: `reset()` clears Favorites and Home
+- New `LibraryModelResetTests.swift`: `reset()` clears Favorites, Home and playlists
   (populated by direct property assignment, since their stored properties are
   legitimately internal-settable for the extension-file split above) and
   bumps `librarySessionGeneration` — Composers' equivalent was already
   covered by `NavidromeComposerLibraryModelTests`; Artists/Genres share that
   exact shape closely enough that a third near-duplicate test wouldn't add
   coverage `reset()`'s visible body doesn't already make obvious.
-- New `LibrarySessionInvalidationTests.swift`: six held-response regressions
-  prove `reset()` clears playlist listing, retired playlist/random-shelf
+- New `LibrarySessionInvalidationTests.swift`: five held-response regressions
+  prove that retired playlist/random-shelf
   completions cannot repopulate the new session, and retired Home/Genres/
   Favorites loads cannot block the current session's first load.
-- One pre-existing timing-sensitive test,
-  `SubsonicAllSongsTests.fetchesPagesAfterTheProbeConcurrently`, needed its
-  artificial response delay raised from 40ms to 80ms: the walk now hops from
-  `LibrarySongIndex` to `SubsonicClient` per page instead of a same-actor
-  call, and under heavy full-suite scheduling load the tighter margin
-  occasionally read as non-concurrent. Not a functional regression — the
-  6-way concurrent fan-out via `AsyncLimiter` is unchanged — just a test
-  margin that needed to account for one more actor hop.
 
 ## Artwork cache (implemented)
 

@@ -93,87 +93,65 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 450 test cases; 475 executions including parameters)
+## Current suite (Swift Testing, 259 test cases; 268 executions including parameters)
 
-`AuthTests` · `RequestBuildingTests` · `DecodingTests` · `ConnectionTests` ·
-`ConnectionModelNativeFeaturesTests` · `PlaylistEndpointTests` ·
-`AlbumFilterEndpointTests` ·
-`PlaybackConfigTests` · `PlayerQueueTests` · `QueueEditingTests` ·
-`PlayQueueTests` ·
-`QualityLabelTests` · `ExpandedTrackColumnsTests` · `WorkMovementTrackColumnsTests` ·
-`TrackColumnPreferencesTests` · `ArtworkCacheTests` · `ArtworkLifecycleTests` ·
-`NowPlayingCenterTests` ·
-`DecodeContinuityTests` · `DiscHeaderTests` · `EndpointGoldenTests` ·
-`FlacStreamingTests` · `ReplayGainTests` ·
-`StarringTests` · `NavidromeClientTests` · `NavidromeClientNetworkTests` ·
-`NavidromeComposerNetworkTests` · `NavidromeComposerSongLookupTests` ·
-`TrackTableKeyboardTests` · `TrackTableHeaderTests` · `TrackTableAutosizeTests` ·
-`TrackTableWorkMenuTests` ·
-`WorkHeaderDoubleClickTests` · `SongWorkInfoDecodingTests` ·
-`LibraryModelWorkInfoJoinTests` · `LibraryModelComposerSongsTests` ·
-`LibraryModelGenrePaginationTests` ·
-`SubsonicAllSongsTests` ·
-`TrackTableLargeLibraryTests` · `ColumnBrowserSelectionTests` · `ColumnBrowserLibraryTests` ·
-`NativeSongMappingTests` · `ComposerSongLiveTests` (opt-in) ·
-`NowPlayingToolbarTests` · `SidebarSelectionTests` · `SidebarSyncStatusTests` · `ListScrollMemoryTests` ·
-`LiveDecodeTests` (opt-in) · `NavidromeLiveTests` (opt-in).
+One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
+adding a test: it guards against data loss, a playback or sync failure, or a bug
+that already happened. The 2026-12-26 audit applied that rule to the whole suite
+(see `PROGRESS.md`). Extend an existing test before adding a new one.
+
+The opt-in suites are `LiveDecodeTests`, `NavidromeLiveTests` and
+`ComposerSongLiveTests`. They pass without running when no server is configured.
+
+`CredentialScopedCacheTests` covers the cache shared by both library walks and
+the login token: reuse, credential changes, coalescing, invalidation, and late
+completions. The suites for each walk check only their own wiring.
+
+`EndpointGoldenTests` is the one place that pins request parameters.
 
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out
 between stages, and that failure, disconnect, and a replaced connection all
-leave it correct. `SidebarSyncStatusTests` renders the real sidebar with a
-scrolling playlist list and checks the line's position and the list's inset.
-
-`NowPlayingToolbarTests` renders the real toolbar items and checks that the LCD
-gets no system capsule and lines up with the transport controls. It finds the
-system's toolbar views by class name and runs only on macOS 27 or later. If a
-later macOS renames those views it fails, which is the cue to re-check the LCD.
+leave it correct.
 
 `TrackTableHeaderTests` renders the AppKit table and header, drives the same
 divider drag loop as a user, and verifies that widening one column preserves
-its neighbors while expanding the document width. It also guards independent
-column sizing, horizontal overflow scrolling, column-picker reconciliation,
-and header-observer lifetime.
+its neighbors while expanding the document width. It also guards horizontal
+overflow scrolling and column-picker reconciliation.
 
-`TrackTableAutosizeTests` double-clicks real rendered header dividers and
-verifies complete displayed-row text and Quality-badge measurement, header
-precedence, minimum/maximum clamping, empty-table behavior, and per-view width
-restoration after recreating the table. An offscreen-widest-row case proves
-the same target width is reached from both a too-narrow and too-wide starting
-width without creating its row view; a date case guards the right-aligned
-monospaced font and padding. Separate normal FLAC and extreme-bit-rate cases
-guard compact-badge fitting and the maximum.
+`TrackTableAutosizeTests` double-clicks real rendered header dividers. An
+offscreen-widest-row case proves the same target width is reached from both a
+too-narrow and too-wide starting width without creating its row view. A normal
+FLAC case guards compact Quality-badge fitting, and a last case guards per-view
+width restoration after recreating the table.
 
 `LibraryModelComposerSongsTests` covers native-to-`Song` metadata parity,
 work joins and source ordering, a 600-song/two-page composer with zero
-`getSong` calls across repeat loads, independence from single-song endpoint
-failures, and current favorite timestamps overriding stale native records.
-`NativeSongMappingTests` covers sparse records, native zero/empty values
-matching Subsonic omission semantics, partial ReplayGain, invalid dates,
-unrepresentable durations, default MIME aliases, and composer subroles.
+`getSong` calls across repeat loads, and current favorite timestamps overriding
+stale native records. `NativeSongMappingTests` covers sparse records, native
+zero/empty values matching Subsonic omission semantics, partial ReplayGain,
+invalid dates, unrepresentable durations, and individual credit names.
 The request and metadata regressions were observed failing before the
 corresponding fixes.
 
 `LibraryModelGenrePaginationTests` uses a serialized URL-protocol seam to
 verify that a 1,003-song genre requests exact `(count, offset)` pages `(500, 0)`,
-`(500, 500)`, and `(500, 1000)`, preserves order, and stops there. A separate
-two-song fixture verifies that a short first page makes exactly one request.
-Both regressions were observed failing against the former 100-song request.
+`(500, 500)`, and `(500, 1000)`, preserves order, and stops there. It also
+verifies that a short first page makes exactly one request. Both were observed
+failing against the former 100-song request.
 
 `SubsonicAllSongsTests` drives real Subsonic envelopes through a serialized
 `URLProtocol` seam. It covers exact page exhaustion and response ordering,
-bounded concurrent later pages, no gaps/duplicate ids, credential snapshots,
-coalesced and cached calls, explicit and generation-safe invalidation, stale
-`LibraryModel` completions, scan invalidation, repeated-page progress guards,
+no gaps/duplicate ids, credential snapshots, stale `LibraryModel` completions,
+scan invalidation, repeated-page progress guards,
 random-sample fallback for rejected, empty, or later-failing walks, and
 first-page/partial-library publication before delayed later pages finish, and
 retrying after both a later page and the random fallback fail.
 
-`TrackTableLargeLibraryTests` renders the real AppKit-backed track table with
-14,082 synthetic songs and covers the Title-ascending first-visit default,
-saved-sort precedence, deterministic equal-title ordering, progress UI, and a
-deep saved scroll offset that waits through partial rows before restoring.
+`TrackTableLargeLibraryTests` renders the real AppKit-backed track table and
+covers saved-sort precedence and a deep saved scroll offset that waits through
+partial rows before restoring.
 Regressions cover user-scroll cancellation of a pending restore (gesture/
 scroller and legacy mouse notifications), plus selected-song/playback identity
 through incoming sorted pages and final Work metadata enrichment.
@@ -190,13 +168,10 @@ rows, a 503-track composer, real cascading pane clicks, restored genre and
 downstream selections after view recreation, delayed A → B → A responses,
 and All Genres during an outstanding request. The stale-A regression failed
 with the original genre-name-only guard and passes with the request generation
-guard. A 14,082-song rendered fixture records initial-render and composer-click
-timings without a machine-dependent CI timing assertion. Its selection defaults
-are isolated, and standard browser table preferences are saved and restored.
+guard. Its selection defaults are isolated, and standard browser table preferences are saved and restored.
 An injected `AppModel` graph supplies the required environment without changing
 process environment variables, configuring shared artwork/media services, or
-restoring a server queue. A regression verifies that constructing the fixture
-does not replace the shared artwork client. Normal launch still performs the
+restoring a server queue. Normal launch still performs the
 same startup wiring through `AppModel`'s convenience initializer.
 
 Artwork-test fixtures drain their cache work before invalidating the URL
@@ -218,7 +193,7 @@ app doing a cold index walk; a no-op without its opt-in environment is not
 live evidence.
 
 `ConnectionModelNativeFeaturesTests` covers #26's native-feature-detection
-probe and its scan → song-index-invalidation hook. Same seam as
+probe and library invalidation on disconnect or changed credentials. Same seam as
 `NavidromeClientNetworkTests` (a stubbed `URLProtocol`, `@Suite(.serialized)`)
 but with its own mock-protocol type (`ConnectionProbeMockProtocol`) so the two
 suites' shared static state can't race each other — this suite has to stub
@@ -249,14 +224,12 @@ artwork check.
 and verifies missing Date Added, Last Played, Plays, and Sample Rate values
 remain last in both ascending and descending order.
 
-`WorkMovementTrackColumnsTests` covers #46's AppKit header metadata,
-native-feature picker gating, value/fallback rendering, ascending/descending
-sorting, and saved native-column filtering/restoration across capability
-transitions, including edits made while native columns are hidden.
+`WorkMovementTrackColumnsTests` covers #46's ascending/descending sorting and
+saved native-column filtering/restoration across capability transitions,
+including edits made while native columns are hidden.
 
 `TrackTableKeyboardTests` covers Return/Enter, Space, and the #77 Get Info
-shortcut: ⌘I works with Caps Lock on or off, while plain I and additional
-Shift/Option/Control modifiers do not invoke Get Info. The Caps Lock case
+shortcut: ⌘I works with Caps Lock on or off. The Caps Lock case
 was verified failing before the modifier-filter fix and passing afterward.
 
 `ListScrollMemoryTests` hosts a real SwiftUI List/AppKit table to cover saved
