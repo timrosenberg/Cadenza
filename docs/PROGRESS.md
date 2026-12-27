@@ -104,14 +104,13 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   each is a few dozen bytes.
 - The old shared `trackSort.album` value is no longer read. Albums start in track
   order until sorted again.
-- Coverage: `AlbumSortPersistenceTests` renders the album page for a second
-  album, an in-place switch and back, reopening, and shared columns. The first
-  two fail when their part of the fix is removed.
-- Gate: clean unsigned build with zero compiler warnings; SwiftLint 0 violations;
-  all **453 tests** pass, run in parts. `ArtworkCacheTests`'
-  `oversizedWindowFetchesOnlyTheBoundedPrefix` passes when its suite runs alone
-  and times out (2 s limit) inside the 399-test part. Unmodified `main` times out
-  identically, so it predates this change.
+- Coverage: one regression test in `AlbumSortPersistenceTests` sorts an album,
+  switches to another in place, and switches back. It fails when either half of
+  the fix is removed. Three more tests were dropped under the new testing rule.
+- Gate, after merging `main` with #169: clean unsigned build with zero compiler
+  warnings; SwiftLint 0 violations; **451 tests / 476 executions, 0
+  failures/skips**, run in parts. `ArtworkCacheTests` ran alone because it times
+  out under load, on `main` too (#174).
 - Live: pending Tim's check.
 
 ## Issue #169: now-playing display shape on macOS 27 (2026-12-26) ✅
@@ -4465,10 +4464,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- 🚧 Issue #105 (2026-12-26): unsigned build zero compiler warnings; all **453
-  tests** pass, run in parts. One artwork test times out inside the largest part
-  and passes when its suite runs alone; `main` behaves identically. SwiftLint and
-  diff checks clean. Live check by Tim pending.
+- 🚧 Issue #105 (2026-12-26): unsigned build zero compiler warnings; **451 tests
+  / 476 executions, 0 failures/skips**, run in parts with `ArtworkCacheTests` on
+  its own (#174). SwiftLint and diff checks clean. Live check by Tim pending.
 - ✅ Issue #169 (2026-12-26): unsigned build zero compiler warnings; all **450
   tests / 475 executions** have passed, but not in one run: a timing-sensitive
   `ArtworkCacheTests` wait fails under load, on `main` too (#174). SwiftLint and
