@@ -109,6 +109,10 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`PlayQueueTests` covers saving and restoring the play queue. One test holds an
+older save open, skips to the next track, and checks that the newer save still
+lands last. It was observed failing with the wait between saves removed.
+
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out

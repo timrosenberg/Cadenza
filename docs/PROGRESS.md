@@ -87,6 +87,23 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #180: test that an older queue save cannot overwrite a newer one (2026-12-26) ✅
+
+- Skipping quickly used to let a slow, older queue save replace a newer one on
+  the server. The fix (`445451a`) makes each save wait for the one before it.
+  It had no test.
+- One test added to `PlayQueueTests`. It holds the first save open, skips to the
+  next track, gives the newer save room to land early, then releases the first.
+  The newer save must land last.
+- Shown to fail: with the wait between saves removed on purpose, the test failed
+  in 6 of 6 runs because the newer save landed first. Three of those runs allowed
+  20 scheduler turns for the early save. The test allows 200. The wait was then
+  restored.
+- No app code changed, so no live check applies.
+- Gate: build with no new compiler warnings (one existing warning in
+  `ArtworkCacheTests`); **260 tests / 269 executions, 0 failures/skips**;
+  SwiftLint 0 violations.
+
 ## Test audit: the suite now follows the testing rule (2026-12-26) ✅
 
 - Every test was checked against the "Tests earn their place" rule from PR #175.
