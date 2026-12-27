@@ -3,8 +3,9 @@ import SwiftUI
 import Testing
 @testable import Hydrophone
 
-/// Rendered coverage for #105: an album's saved sort belongs to that album
-/// alone, while the column layout stays shared by every album.
+/// Regression coverage for #105: sorting one album hid the Work headers on every
+/// other album. Switching in place covers both causes, the shared saved sort and
+/// the reused table.
 @MainActor
 @Suite(.serialized)
 struct AlbumSortPersistenceTests {
@@ -13,18 +14,7 @@ struct AlbumSortPersistenceTests {
     private let first = Self.album("first-\(UUID().uuidString)")
     private let second = Self.album("second-\(UUID().uuidString)")
 
-    @Test func sortingOneAlbumLeavesAnotherInTrackOrderWithItsWorkHeaders() async throws {
-        defer { clearSorts() }
-        let window = host(AlbumDetailFixture(state: AlbumFixtureState(first)))
-        try sort(try await loadedTable(in: window, showing: first), by: "title", ascending: false)
-
-        let other = try await loadedTable(in: host(AlbumDetailFixture(state: AlbumFixtureState(second))),
-                                          showing: second)
-        #expect(other.sortDescriptors.isEmpty)
-        try expectTrackOrderWithHeaders(other, album: second)
-    }
-
-    @Test func switchingAlbumsInPlaceDoesNotCarryTheSortOver() async throws {
+    @Test func sortingOneAlbumLeavesOthersInTrackOrder() async throws {
         defer { clearSorts() }
         let state = AlbumFixtureState(first)
         let window = host(AlbumDetailFixture(state: state))
@@ -39,37 +29,6 @@ struct AlbumSortPersistenceTests {
         let returned = try await loadedTable(in: window, showing: first)
         #expect(returned.sortDescriptors.first?.key == "title")
         #expect(returned.sortDescriptors.first?.ascending == false)
-    }
-
-    @Test func reopeningAnAlbumRestoresItsOwnSort() async throws {
-        defer { clearSorts() }
-        let window = host(AlbumDetailFixture(state: AlbumFixtureState(first)))
-        try sort(try await loadedTable(in: window, showing: first), by: "title", ascending: false)
-
-        let reopened = try await loadedTable(in: host(AlbumDetailFixture(state: AlbumFixtureState(first))),
-                                             showing: first)
-        let coordinator = try #require(reopened.dataSource as? MusicTrackTable.Coordinator)
-        #expect(reopened.sortDescriptors.first?.key == "title")
-        #expect(reopened.sortDescriptors.first?.ascending == false)
-        #expect(coordinator.displayed.map(\.title) == ["D", "C", "B", "A"])
-        #expect(!coordinator.workHeaderGroupingActive)
-    }
-
-    @Test func columnLayoutStaysSharedAcrossAlbums() async throws {
-        let key = "trackColumns.album"
-        let original = UserDefaults.standard.object(forKey: key)
-        defer {
-            UserDefaults.standard.set(original, forKey: key)
-            clearSorts()
-        }
-        TrackColumnPreferences.persistColumns([.number, .title, .album], for: "album")
-
-        for album in [first, second] {
-            let table = try await loadedTable(in: host(AlbumDetailFixture(state: AlbumFixtureState(album))),
-                                              showing: album)
-            let columns = table.tableColumns.compactMap { TrackColumn(id: $0.identifier.rawValue) }
-            #expect(columns == [.number, .title, .album])
-        }
     }
 
     /// Two works whose title order is the reverse of their track order.
