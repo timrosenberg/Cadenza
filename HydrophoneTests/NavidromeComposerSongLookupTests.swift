@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Hydrophone
 
-/// Hermetic network-level tests for `NavidromeClient.songs(byComposerId:)`
-/// and `.workMetadata(songId:)`, both derived from `songIndex()`'s cache —
+/// Hermetic network-level tests for `LibrarySongIndex.songs(byComposerId:)`
+/// and `.workInfo(forSongIds:)`, both derived from `songIndex()`'s cache —
 /// no new network calls beyond what building that cache already costs. An
 /// extension of `NavidromeClientNetworkTests` (same pattern as
 /// `NavidromeComposerNetworkTests.swift`), kept in its own file to stay under
