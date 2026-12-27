@@ -89,6 +89,22 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #196: test runs no longer use the real saved login (2026-12-26) 🚧
+
+- The app hosts the tests, so it starts during every run. It used to look up the
+  real saved login and connect to a server like a normal launch.
+- Debug builds now notice that they are hosting tests and start with an empty
+  in-memory login. Release builds are unchanged.
+- **Evidence:** the system log shows at least one successful connection in every
+  earlier test run on 2026-12-26 that used the saved login. A full run with the fix
+  made none.
+- A new test checks that the host never uses the saved login. It was seen to fail
+  with the check disabled.
+- The live tests are not affected: they build their own login from the environment.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **272 tests / 288 executions, 0 failures/skips**;
+  SwiftLint 0 violations. Tim's check that a normal launch still signs in is pending.
+
 ## Issue #185: the download's read-ahead limit is now tested (2026-12-26) ✅
 
 - The app once decoded minutes of audio in one step. It then paused the download
