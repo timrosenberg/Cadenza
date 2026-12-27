@@ -109,6 +109,13 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`PlayerQueueTests` checks when a play is counted (#181): at half of a short
+track, at 4 minutes of a long one, once per play, and never under 30 seconds. It
+turns play reporting on through the in-memory argument domain, so the saved
+`scrobbleEnabled` setting does not affect the result and is not changed. The
+report stream ends only when no report is still being sent, so a count of zero
+is final.
+
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out

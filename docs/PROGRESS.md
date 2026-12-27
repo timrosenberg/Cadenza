@@ -87,6 +87,29 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #181: tests for when a play is counted (2026-12-26) ✅
+
+- `PlayerQueueTests` now checks the rule the app uses to record a play. No app
+  code changed.
+- **Short track:** a 100-second track counts at 50 seconds and does not count at
+  49.9.
+- **Long track:** a 10-minute track counts at 4 minutes and does not count at
+  239.9 seconds.
+- **Once per play:** three position updates past the threshold record one play.
+- **Minimum length:** a 29-second track played to its end is not counted. A
+  30-second track counts at 15 seconds.
+- The test turns play reporting on in memory only. The saved setting does not
+  affect the result and is not changed.
+- The test waits until no report is still being sent, with no timed delay. A
+  count of zero is therefore final.
+- **Seen to fail:** each rule was broken on its own, and the matching cases
+  failed. The four breaks were the 4-minute cap, the half-length rule, the
+  once-per-play flag, and the 30-second minimum.
+- Gate: unsigned build with no new compiler warnings and one existing warning in
+  `ArtworkCacheTests`; **260 tests / 275 executions, 0 failures/skips** in one
+  full run; SwiftLint 0 violations. No live check applies, because no app code
+  changed.
+
 ## Test audit: the suite now follows the testing rule (2026-12-26) ✅
 
 - Every test was checked against the "Tests earn their place" rule from PR #175.
