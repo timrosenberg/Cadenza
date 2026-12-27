@@ -89,7 +89,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #184: dropping several songs keeps their order, now tested (2026-12-26) 🚧
+## Issue #184: dropping several songs keeps their order, now tested (2026-12-26) ✅
 
 - Several songs dropped into Up Next or onto a playlist once arrived scrambled
   (fixed 2026-07-18). The fix had no test.
@@ -106,7 +106,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   numbers.
 - Gate: build with no new compiler warnings, and one existing warning in
   `ArtworkCacheTests`; **268 tests / 284 executions, 0 failures/skips**;
-  SwiftLint 0 violations. The live check by Tim is pending.
+  SwiftLint 0 violations.
+- **Checked live by Tim:** dropping several songs into an empty Up Next, into the
+  middle of a filled one, and onto a playlist, and dragging one row within Up
+  Next. All passed.
 
 ## Issue #189: streamed FLAC tracks play to the end (2026-12-26) ✅
 
