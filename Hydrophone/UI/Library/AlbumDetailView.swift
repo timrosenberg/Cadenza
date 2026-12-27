@@ -21,8 +21,12 @@ struct AlbumDetailView: View {
             Divider()
             TrackTableView(tracks: tracks, columns: [.number, .title, .artist, .composer, .genre, .quality, .time],
                            sortAutosaveKey: "album",
+                           sortAutosaveScope: album.id,
                            discHeaders: discSubtitles,
                            columnsCustomizable: true)
+                // Show Album in Library can swap albums in place; a fresh table
+                // keeps the previous album's sort from carrying over.
+                .id(album.id)
         }
         .task(id: album.id) {
             // "Go to Album" call sites already ran a full getAlbum fetch to

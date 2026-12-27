@@ -43,6 +43,7 @@ Issue #169 ✅ (now-playing display draws its own rounded rectangle at its
 neighbors' height, with no system capsule; checked live by Tim) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
+Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -85,6 +86,33 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #105: album sort saved per album (2026-12-26) ✅
+
+- **Cause:** the album page saved its sort under one key, `trackSort.album`, for
+  every album. Any sort other than track order withdraws Work and disc headers,
+  so sorting one album removed the headers from all of them.
+- The sort is now saved per album as `trackSort.album.<id>`, through a new
+  `sortAutosaveScope` on the track table. The issue suggested changing
+  `sortAutosaveKey` itself. That key also stores column visibility, order, and
+  widths, so every album would have lost the shared column layout.
+- Show Album in Library (⇧⌘L) can replace one open album with another in the same
+  view. The table was reused there and kept the previous album's sort, so it now
+  takes its identity from the album id.
+- No cap on saved entries. One is written only when the user sorts an album, and
+  each is a few dozen bytes.
+- The old shared `trackSort.album` value is no longer read. Albums start in track
+  order until sorted again.
+- Coverage: one regression test in `AlbumSortPersistenceTests` sorts an album,
+  switches to another in place, and switches back. It fails when either half of
+  the fix is removed. Three more tests were dropped under the new testing rule.
+- Gate, after merging `main` with #169: clean unsigned build with zero compiler
+  warnings; SwiftLint 0 violations; **451 tests / 476 executions, 0
+  failures/skips**, run in parts. `ArtworkCacheTests` ran alone because it times
+  out under load, on `main` too (#174).
+- Live, 2026-12-26: Tim ran the branch's Debug build on macOS 27.3 against his
+  own server and approved it. Two albums had saved separate sorts afterwards.
+  That build predates the merge of `main`; the album code is unchanged since.
 
 ## Issue #169: now-playing display shape on macOS 27 (2026-12-26) ✅
 
@@ -4437,6 +4465,10 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- ✅ Issue #105 (2026-12-26): unsigned build zero compiler warnings; **451 tests
+  / 476 executions, 0 failures/skips**, run in parts with `ArtworkCacheTests` on
+  its own (#174). SwiftLint and diff checks clean. Checked live by Tim on macOS
+  27.3 against his own server.
 - ✅ Issue #169 (2026-12-26): unsigned build zero compiler warnings; all **450
   tests / 475 executions** have passed, but not in one run: a timing-sensitive
   `ArtworkCacheTests` wait fails under load, on `main` too (#174). SwiftLint and

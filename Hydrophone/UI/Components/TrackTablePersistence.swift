@@ -2,12 +2,17 @@ import AppKit
 
 // Persistence for `MusicTrackTable`: the sort key/direction and (for stable
 // library views) the scroll offset survive relaunches, keyed per view kind.
+// The album page's sort is keyed per album: a sort withdraws work/disc headers,
+// so one album's choice must not reach the others. Nothing is written until the
+// user sorts an album, and each entry is a few dozen bytes, so there is no cap.
 
 // MARK: - Sort persistence
 
 extension MusicTrackTable.Coordinator {
     private var sortDefaultsKey: String? {
-        parent.sortAutosaveKey.map { "trackSort.\($0)" }
+        parent.sortAutosaveKey.map { key in
+            parent.sortAutosaveScope.map { "trackSort.\(key).\($0)" } ?? "trackSort.\(key)"
+        }
     }
 
     func persistedSortDescriptor() -> NSSortDescriptor? {

@@ -86,6 +86,11 @@ struct MusicTrackTable: NSViewRepresentable {
     /// When set, the sort key/direction persist to UserDefaults under this
     /// name and are restored on creation (one slot per view kind).
     var sortAutosaveKey: String?
+    /// Narrows the saved sort to one piece of content within the view kind
+    /// (the album page passes the album id). Column preferences stay shared
+    /// across the view kind. Read when the table is created, so a caller whose
+    /// scope can change in place must give the table a matching identity.
+    var sortAutosaveScope: String?
     /// Applied only when no persisted sort exists. Songs uses Title ascending
     /// so a first visit never inherits the server's arbitrary row order.
     var defaultSortKey: String?
