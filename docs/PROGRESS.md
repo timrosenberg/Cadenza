@@ -89,7 +89,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #185: the download's read-ahead limit is now tested (2026-12-26) 🚧
+## Issue #185: the download's read-ahead limit is now tested (2026-12-26) ✅
 
 - The app once decoded minutes of audio in one step. It then paused the download
   for so long that the server hung up and the track ended early (`43719f0`). Only
@@ -106,7 +106,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   real server and audio engine.
 - Gate: build with no new compiler warnings, and one existing warning in
   `ArtworkCacheTests`; **271 tests / 287 executions, 0 failures/skips**;
-  SwiftLint 0 violations. The live check by Tim is pending.
+  SwiftLint 0 violations.
+- **Checked live by Tim:** a long track to its end, skipping and jumping within a
+  track, and pause and resume. All passed. The wait after a jump is normal for
+  untranscoded tracks.
 
 ## Issue #184: dropping several songs keeps their order, now tested (2026-12-26) ✅
 
