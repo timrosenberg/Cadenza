@@ -109,6 +109,13 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`PlayerQueueTests` checks when a play is counted (#181): at half of a short
+track, at 4 minutes of a long one, once per play, and never under 30 seconds. It
+turns play reporting on through the in-memory argument domain, so the saved
+`scrobbleEnabled` setting does not affect the result and is not changed. The
+report stream ends only when no report is still being sent, so a count of zero
+is final.
+
 `PlayQueueTests` covers saving and restoring the play queue. One test holds an
 older save open, skips to the next track, and checks that the newer save still
 lands last. It was observed failing with the wait between saves removed.
