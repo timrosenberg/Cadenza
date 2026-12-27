@@ -16,6 +16,9 @@ struct TrackTableView: View {
     /// When set, the table's sort key/direction and customizable column
     /// preferences persist under this view-kind name (e.g. "songs", "favorites").
     var sortAutosaveKey: String?
+    /// Saves the sort separately for this content (e.g. an album id) while
+    /// columns stay shared (see `MusicTrackTable.sortAutosaveScope`).
+    var sortAutosaveScope: String?
     /// Applied only when this view kind has no persisted user sort.
     var defaultSortKey: String?
     /// When set, the scroll offset persists too — only for views whose content
@@ -53,6 +56,7 @@ struct TrackTableView: View {
             presentation: presentation,
             sortable: !isPlaylist,
             sortAutosaveKey: sortAutosaveKey,
+            sortAutosaveScope: sortAutosaveScope,
             defaultSortKey: defaultSortKey,
             scrollAutosaveKey: isPlaylist ? nil : scrollAutosaveKey,
             contentIsLoading: contentIsLoading,
