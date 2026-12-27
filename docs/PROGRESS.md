@@ -89,6 +89,25 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #185: the download's read-ahead limit is now tested (2026-12-26) 🚧
+
+- The app once decoded minutes of audio in one step. It then paused the download
+  for so long that the server hung up and the track ended early (`43719f0`). Only
+  the frame count behind the fix was tested.
+- The loop that slices, pauses, and resumes the download moved out of
+  `PlaybackService` into `ReadAheadFeed`. The limits are the same: pause at 15
+  seconds ahead, resume at 8. Behavior is meant to be identical.
+- The new test hands the loop 4 MB at once, about 131 seconds of audio, with a
+  pretend decoder and playback position. Decoding must stay close to 15 seconds
+  ahead, the download must resume just under 8, and every byte must arrive in order.
+- **Seen to fail:** with the original bug put back, decoding ran 131 seconds ahead.
+  It also failed with the pause removed, and with the download resumed too late.
+- **Not covered:** how `PlaybackService` measures the audio still waiting, and the
+  real server and audio engine.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **271 tests / 287 executions, 0 failures/skips**;
+  SwiftLint 0 violations. The live check by Tim is pending.
+
 ## Issue #184: dropping several songs keeps their order, now tested (2026-12-26) ✅
 
 - Several songs dropped into Up Next or onto a playlist once arrived scrambled

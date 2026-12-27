@@ -133,7 +133,8 @@ Unit-tested against a real AVAudioFile-encoded `.m4a`.
   synchronously with parsing: counting only scheduled frames let decode race
   a whole track ahead whenever scheduling lagged the parser, so the transfer
   was never suspended on fast links and a full track of PCM could pile up
-  (fixed 2026-07-28).
+  (fixed 2026-07-28). `ReadAheadFeed` owns the limits and the pause/resume loop;
+  `PlaybackService` gives it the measure.
 
 ## Seeking ✅ (transcode-aware)
 
