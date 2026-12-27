@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import UniformTypeIdentifiers
 @testable import Hydrophone
 
 /// Up Next queue editing + gapless successor logic in PlayerModel
@@ -148,4 +149,75 @@ struct QueueEditingTests {
         player.handle(.trackChanged(index: 1))        // no advance should occur into "C"
         #expect(player.currentTrack?.id == "A")
     }
+
+    // MARK: - Multi-song drops
+    // Several dragged songs can arrive in any order. They must land in the order
+    // they had on screen.
+
+    /// Songs a, b, c, d from rows 0 to 3, delivered as c, a, d, b.
+    private var scrambledDrop: [DraggedTrack] {
+        [("c", 2), ("a", 0), ("d", 3), ("b", 1)].map { id, row in
+            DraggedTrack(songId: id, index: row, song: songs([id])[0])
+        }
+    }
+
+    @Test func dropOnEmptyUpNextKeepsScreenOrder() {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1"]), startAt: 0)
+        #expect(player.enqueueDropped(scrambledDrop))
+        #expect(player.queue.map(\.id) == ["1", "a", "b", "c", "d"])
+    }
+
+    @Test func dropInsideUpNextKeepsScreenOrder() async throws {
+        let player = PlayerModel()
+        player.play(tracks: songs(["1", "2", "3"]), startAt: 0)
+        let providers = try scrambledDrop.map {
+            NSItemProvider(item: try JSONEncoder().encode($0) as NSData,
+                           typeIdentifier: UTType.json.identifier)
+        }
+        await player.insertDropped(providers, at: 2)
+        #expect(player.queue.map(\.id) == ["1", "2", "a", "b", "c", "d", "3"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func dropOnPlaylistSendsScreenOrder() async throws {
+        let store = InMemoryCredentialStore(ServerCredentials(
+            baseURL: URL(string: "https://music.example.com")!,
+            username: "test", secret: "test", authMethod: .tokenSalt))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PlaylistDropMockProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let library = LibraryModel(client: SubsonicClient(credentials: store, session: session),
+                                   navidrome: NavidromeClient(credentials: store, session: session),
+                                   nativeFeaturesAvailable: { false })
+
+        #expect(library.addDropped(scrambledDrop, toPlaylist: "playlist-1"))
+        var sent: URL?
+        for await url in PlaylistDropMockProtocol.requests
+        where url.path.hasSuffix("/rest/updatePlaylist.view") {
+            sent = url
+            break
+        }
+        let items = URLComponents(url: try #require(sent), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(items.filter { $0.name == "playlistId" }.map(\.value) == ["playlist-1"])
+        #expect(items.filter { $0.name == "songIdToAdd" }.map(\.value) == ["a", "b", "c", "d"])
+    }
+}
+
+/// Reports each request's URL and refuses it, so nothing reaches a network.
+private final class PlaylistDropMockProtocol: URLProtocol, @unchecked Sendable {
+    static let (requests, continuation) = AsyncStream.makeStream(of: URL.self)
+
+    // Overriding URLProtocol's required class funcs, not new declarations.
+    // swiftlint:disable:next static_over_final_class
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    // swiftlint:disable:next static_over_final_class
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        if let url = request.url { Self.continuation.yield(url) }
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+
+    override func stopLoading() {}
 }
