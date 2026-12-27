@@ -63,10 +63,9 @@ extension MusicTrackTable.Coordinator {
 
     private func persistVisibleColumnsAndOrder(table: NSTableView) {
         guard let viewKind = columnViewKind else { return }
-        let savedColumns = TrackColumnPreferences.persistedColumns(for: viewKind) ?? parent.columns
         let columnsToPersist = TrackColumn.mergingVisibleColumns(
             contentColumns(in: table),
-            into: savedColumns,
+            into: parent.savedColumns,
             nativeFeaturesAvailable: parent.nativeFeaturesAvailable
         )
         TrackColumnPreferences.persistColumns(columnsToPersist, for: viewKind)
@@ -82,15 +81,8 @@ extension MusicTrackTable.Coordinator {
               lastNativeFeaturesAvailable != available else { return }
         lastNativeFeaturesAvailable = available
 
-        let savedColumns: [TrackColumn] = {
-            guard let viewKind = columnViewKind,
-                  let persisted = TrackColumnPreferences.persistedColumns(for: viewKind) else {
-                return parent.columns
-            }
-            return persisted
-        }()
         let desired = TrackColumn.columnsAvailableForCurrentServer(
-            savedColumns,
+            parent.savedColumns,
             nativeFeaturesAvailable: available
         )
         guard contentColumns(in: table) != desired else { return }
