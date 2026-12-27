@@ -28,11 +28,7 @@ struct PlaylistDetailViewTests {
             await PlaylistDetailMockProtocol.count(pathSuffix: "/api/song") == 1
         }
 
-        let coordinator = try #require(Self.trackCoordinator(in: window))
-        let menu = try #require(coordinator.menuForSelection(IndexSet(integer: 1)))
-        let removeItem = try #require(menu.items.first { $0.title == "Remove from Playlist" })
-        let removeAction = try #require(removeItem.action)
-        #expect(NSApp.sendAction(removeAction, to: removeItem.target, from: removeItem))
+        try choose("Remove from Playlist", row: 1, in: window)
         try await waitUntil("apply the optimistic removal") {
             displayedSongs(in: window).map(\.id) == ["song-1"]
         }
@@ -54,6 +50,62 @@ struct PlaylistDetailViewTests {
         try await Task.sleep(for: .milliseconds(50))
         window.orderOut(nil)
         window.contentView = nil
+    }
+
+    /// Row 2 holds the second copy of song-1. Finding the row by song ID
+    /// would send position 0.
+    @Test func removingARepeatedSongSendsTheChosenPosition() async throws {
+        let sent = try await parametersSent(byChoosing: "Remove from Playlist", row: 2,
+                                            to: "/rest/updatePlaylist.view")
+        #expect(sent["playlistId"] == ["playlist-1"])
+        #expect(sent["songIndexToRemove"] == ["2"])
+    }
+
+    /// The request replaces the whole playlist, so a missing song is lost.
+    @Test func reorderingSendsEverySongInTheNewOrder() async throws {
+        let sent = try await parametersSent(byChoosing: "Move Down", row: 2,
+                                            to: "/rest/createPlaylist.view")
+        #expect(sent["playlistId"] == ["playlist-1"])
+        #expect(sent["songId"] == ["song-1", "song-2", "song-3", "song-1"])
+    }
+
+    /// Makes one edit through the row menu of a playlist that holds song-1
+    /// twice, and returns the parameters of the request it sent.
+    private func parametersSent(byChoosing title: String, row: Int,
+                                to pathSuffix: String) async throws -> [String: [String]] {
+        let songIDs = ["song-1", "song-2", "song-1", "song-3"]
+        let gate = PlaylistDetailGate()
+        await gate.open()
+        await PlaylistDetailMockProtocol.reset()
+        await PlaylistDetailMockProtocol.setHandler(Self.handler(songIDs: songIDs, indexGate: gate,
+                                                                  mutationGate: gate))
+        let window = makeWindow()
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+        try await waitUntil("render the playlist") { displayedSongs(in: window).map(\.id) == songIDs }
+        try await waitUntil("finish the metadata response") {
+            await PlaylistDetailMockProtocol.completedCount(pathSuffix: "/api/song") == 1
+        }
+
+        try choose(title, row: row, in: window)
+        try await waitUntil("reload after the edit") {
+            await PlaylistDetailMockProtocol.completedCount(pathSuffix: "/rest/getPlaylist.view") == 2
+        }
+        let requests = await PlaylistDetailMockProtocol.requests(pathSuffix: pathSuffix)
+        #expect(requests.count == 1)
+        let url = try #require(requests.first?.url)
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return Dictionary(grouping: items, by: \.name).mapValues { $0.compactMap(\.value) }
+    }
+
+    private func choose(_ title: String, row: Int, in window: NSWindow) throws {
+        let coordinator = try #require(Self.trackCoordinator(in: window))
+        let menu = try #require(coordinator.menuForSelection(IndexSet(integer: row)))
+        let item = try #require(menu.items.first { $0.title == title })
+        let action = try #require(item.action)
+        #expect(NSApp.sendAction(action, to: item.target, from: item))
     }
 
     private func makeWindow() -> NSWindow {
@@ -84,22 +136,22 @@ struct PlaylistDetailViewTests {
     }
 
     private static func handler(
+        songIDs: [String] = ["song-1", "song-2"],
         indexGate: PlaylistDetailGate,
         mutationGate: PlaylistDetailGate
     ) -> @Sendable (URLRequest) async -> PlaylistDetailMockProtocol.Response {
         { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/rest/getPlaylist.view") {
+                let entries = songIDs.map { #"{"id":"\#($0)","title":"\#($0)","duration":180}"# }
                 let body = """
                 {"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{
-                "id":"playlist-1","name":"Test Playlist","entry":[
-                {"id":"song-1","title":"First","duration":180},
-                {"id":"song-2","title":"Second","duration":180}]}}}
+                "id":"playlist-1","name":"Test Playlist","entry":[\(entries.joined(separator: ","))]}}}
                 """
                 return .init(status: 200, headers: ["Content-Type": "application/json"],
                              body: Data(body.utf8))
             }
-            if path.hasSuffix("/rest/updatePlaylist.view") {
+            if path.hasSuffix("/rest/updatePlaylist.view") || path.hasSuffix("/rest/createPlaylist.view") {
                 await mutationGate.wait()
                 let body = #"{"subsonic-response":{"status":"ok","version":"1.16.1"}}"#
                 return .init(status: 200, headers: ["Content-Type": "application/json"],
@@ -204,8 +256,8 @@ final class PlaylistDetailMockProtocol: URLProtocol, @unchecked Sendable {
         func record(_ request: URLRequest) { requests.append(request) }
         func recordCompletion(_ request: URLRequest) { completedRequests.append(request) }
         func respond(to request: URLRequest) async -> Response? { await handler?(request) }
-        func count(pathSuffix: String) -> Int {
-            requests.count { ($0.url?.path ?? "").hasSuffix(pathSuffix) }
+        func requests(pathSuffix: String) -> [URLRequest] {
+            requests.filter { ($0.url?.path ?? "").hasSuffix(pathSuffix) }
         }
         func completedCount(pathSuffix: String) -> Int {
             completedRequests.count { ($0.url?.path ?? "").hasSuffix(pathSuffix) }
@@ -219,7 +271,10 @@ final class PlaylistDetailMockProtocol: URLProtocol, @unchecked Sendable {
     }
 
     static func reset() async { await state.reset() }
-    static func count(pathSuffix: String) async -> Int { await state.count(pathSuffix: pathSuffix) }
+    static func requests(pathSuffix: String) async -> [URLRequest] {
+        await state.requests(pathSuffix: pathSuffix)
+    }
+    static func count(pathSuffix: String) async -> Int { await requests(pathSuffix: pathSuffix).count }
     static func completedCount(pathSuffix: String) async -> Int {
         await state.completedCount(pathSuffix: pathSuffix)
     }
