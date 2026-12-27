@@ -22,7 +22,9 @@ workflow.)
   (genre/artist/album), and per-view-kind table **sort** (key + direction,
   `trackSort.*`) persist via `@AppStorage`/UserDefaults (deliberately
   app-wide, so they restore regardless of the system's window-restoration
-  setting). Scroll position persists too for the stable library views
+  setting). The album page is the exception: its sort is saved per album
+  (`trackSort.album.<id>`), so sorting one album never withdraws another's
+  Work/disc headers (#105). Its column layout stays shared by all albums. Scroll position persists too for the stable library views
   (Songs/Favorites/browser; content-specific views like album detail
   deliberately don't). A deep Songs/browser offset waits while the complete
   library is arriving rather than clamping to the first partial page. User

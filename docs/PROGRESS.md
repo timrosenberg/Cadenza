@@ -41,6 +41,8 @@ Issue #107 ✅ (Work headers omit irrelevant disc numbers and retain disc
 qualification when the same Work genuinely spans discs) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
+Issue #105 🚧 (each album keeps its own saved sort; hermetic tests done, live
+check by Tim pending) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -83,6 +85,32 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #105: album sort saved per album (2026-12-26) 🚧
+
+- **Cause:** the album page saved its sort under one key, `trackSort.album`, for
+  every album. Any sort other than track order withdraws Work and disc headers,
+  so sorting one album removed the headers from all of them.
+- The sort is now saved per album as `trackSort.album.<id>`, through a new
+  `sortAutosaveScope` on the track table. The issue suggested changing
+  `sortAutosaveKey` itself. That key also stores column visibility, order, and
+  widths, so every album would have lost the shared column layout.
+- Show Album in Library (⇧⌘L) can replace one open album with another in the same
+  view. The table was reused there and kept the previous album's sort, so it now
+  takes its identity from the album id.
+- No cap on saved entries. One is written only when the user sorts an album, and
+  each is a few dozen bytes.
+- The old shared `trackSort.album` value is no longer read. Albums start in track
+  order until sorted again.
+- Coverage: `AlbumSortPersistenceTests` renders the album page for a second
+  album, an in-place switch and back, reopening, and shared columns. The first
+  two fail when their part of the fix is removed.
+- Gate: clean unsigned build with zero compiler warnings; SwiftLint 0 violations;
+  all **453 tests** pass, run in parts. `ArtworkCacheTests`'
+  `oversizedWindowFetchesOnlyTheBoundedPrefix` passes when its suite runs alone
+  and times out (2 s limit) inside the 399-test part. Unmodified `main` times out
+  identically, so it predates this change.
+- Live: pending Tim's check.
 
 ## Issue #170: sync status moved to the sidebar (2026-12-26) ✅
 
