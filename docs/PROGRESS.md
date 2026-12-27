@@ -4434,6 +4434,10 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- 🚧 Issue #105 (2026-12-26): unsigned build zero compiler warnings; all **453
+  tests** pass, run in parts. One artwork test times out inside the largest part
+  and passes when its suite runs alone; `main` behaves identically. SwiftLint and
+  diff checks clean. Live check by Tim pending.
 - ✅ Issue #170 (2026-12-26): unsigned build zero compiler warnings; complete
   suite **449 tests / 474 executions, 0 failures/skips**; SwiftLint and diff
   checks clean. Checked live by Tim on macOS 27.3 against his own server.
