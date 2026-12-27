@@ -89,6 +89,28 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Saving the login in the Keychain is now tested (#179, 2026-12-26) ✅
+
+- Every other test uses an in-memory stand-in for the saved login. Nothing tested
+  the Keychain code itself.
+- `KeychainCredentialStore` now accepts a service name. The default is still
+  `app.hydrophone.credentials`, so the app finds the same saved login.
+- `KeychainCredentialStoreTests` uses the real Keychain under a throwaway name
+  that is new on each run. It checks that name before its first Keychain call. It
+  deletes its item even when it fails.
+- Covered: a saved login loads back with all four fields, for both login methods.
+  Saving again replaces it. Clearing removes it. Clearing with nothing saved is
+  not an error.
+- A second test checks the default name without touching the Keychain.
+- The test was seen to fail with each of these broken on purpose: saving over an
+  existing login, clearing a saved login, clearing with nothing saved, loading the
+  username and password in the right places, and loading the login method.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **267 tests / 283 executions, 0 failures/skips**; SwiftLint
+  0 violations. No throwaway item was left in the Keychain.
+- **Checked live by Tim:** the new build never asked for the login, on first
+  launch or after a relaunch.
+
 ## Issue #189: streamed FLAC tracks play to the end (2026-12-26) ✅
 
 - Every FLAC track played without transcoding lost its last block. That was about
