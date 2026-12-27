@@ -39,6 +39,8 @@ Issue #166 ✅ (observable artwork request lifecycle, bounded recovery, and
 stale memory/disk publication guards verified in rendered tests and live) ·
 Issue #107 ✅ (Work headers omit irrelevant disc numbers and retain disc
 qualification when the same Work genuinely spans discs) ·
+Issue #169 🚧 (now-playing display draws its own rounded rectangle at its
+neighbors' height, with no system capsule; Tim's live check pending) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
@@ -83,6 +85,34 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #169: now-playing display shape on macOS 27 (2026-12-26) 🚧
+
+- **Cause:** not the LCD's corner radius, as the issue assumed. macOS 27 puts
+  each toolbar item in a glass capsule and masks it to that shape. The 44pt LCD
+  stretched its capsule past the 36pt neighbors, sat 4pt too high inside it
+  (leaving a sliver of bare glass below), and had its artwork's corner cut off.
+- **Decision (Tim):** a rounded rectangle at the neighbors' height, chosen from
+  mockups over a matching capsule and over the original 44pt panel. This
+  departs from the issue's "match the other controls" on shape, on purpose.
+- `NowPlayingToolbarItem` opts out of the capsule with
+  `sharedBackgroundVisibility(.hidden)` on macOS 26 and later. The LCD keeps its
+  10pt radius and goes from 44pt to 36pt tall, with 28pt artwork (was 34pt).
+- An earlier commit on this branch fitted the LCD to the capsule instead.
+  `ConcentricRectangle` did not pick up the toolbar's shape there.
+- Coverage: `NowPlayingToolbarTests` renders the real items. It fails with the
+  system capsule restored and passes without it.
+- Checked in captures of a standalone macOS 27.3 window running the app's own
+  toolbar code: playing, idle, and light mode. macOS 26 and earlier were not
+  checked; they get the new height too.
+- Gate: clean unsigned build with zero compiler warnings; SwiftLint 0
+  violations; diff check clean. Tests ran in parts: 66 of 66 window and defaults
+  tests passed, and 383 of 384 others. The one failure was
+  `ArtworkCacheTests.clearingWindowStopsPendingArtworkWithoutCancellingVisibleJoin`,
+  which hits its 2-second limit under load. It fails the same way in the same
+  run on `main`'s code, and the whole suite passes when run on its own (13 of
+  13). Follow-up worth filing: make that wait less sensitive to load.
+- Live verification in the app is pending Tim's manual check.
 
 ## Issue #170: sync status moved to the sidebar (2026-12-26) ✅
 
@@ -4406,6 +4436,10 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- 🚧 Issue #169 (2026-12-26): unsigned build zero compiler warnings; **450 tests /
+  475 executions** all pass, with `ArtworkCacheTests` run separately because one
+  of its tests times out on this loaded machine, on `main` too (see the entry).
+  SwiftLint and diff checks clean. **Live verification pending**, by hand, by Tim.
 - ✅ Issue #170 (2026-12-26): unsigned build zero compiler warnings; complete
   suite **449 tests / 474 executions, 0 failures/skips**; SwiftLint and diff
   checks clean. Checked live by Tim on macOS 27.3 against his own server.
