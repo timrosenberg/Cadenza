@@ -85,6 +85,30 @@ struct PlayQueueTests {
         }
         #expect(count == 2)
     }
+
+    /// Skipping quickly used to let a slow, older save land after a newer one
+    /// and replace it on the server (445451a).
+    @Test func slowOlderSaveNeverLandsAfterANewerOne() async {
+        let saved = SavedSnapshots()
+        let olderSave = MetadataIntegrationGate()
+        let player = PlayerModel(queueStore: { snapshot in
+            if snapshot.currentId == "a" { await olderSave.wait() }
+            await saved.append(snapshot)
+        })
+        player.play(tracks: songs(["a", "b"]))
+        let older = player.queueSaveTask
+        await olderSave.waitUntilEntered()
+
+        player.next()
+        let newer = player.queueSaveTask
+        // Room for the newer save to land early. Ends at once if it does.
+        for _ in 0..<200 where await saved.count == 0 { await Task.yield() }
+
+        await olderSave.release()
+        await older?.value
+        await newer?.value
+        #expect(await saved.snapshots.map(\.currentId) == ["a", "b"])
+    }
 }
 
 private actor SavedSnapshots {
