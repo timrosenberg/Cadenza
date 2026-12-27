@@ -89,7 +89,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Saving the login in the Keychain is now tested (#179, 2026-12-26) 🚧
+## Saving the login in the Keychain is now tested (#179, 2026-12-26) ✅
 
 - Every other test uses an in-memory stand-in for the saved login. Nothing tested
   the Keychain code itself.
@@ -108,8 +108,8 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - Gate: build with no new compiler warnings, and one existing warning in
   `ArtworkCacheTests`; **267 tests / 283 executions, 0 failures/skips**; SwiftLint
   0 violations. No throwaway item was left in the Keychain.
-- Live check pending Tim: the new build should connect without asking for the
-  login again, and still do so after a relaunch.
+- **Checked live by Tim:** the new build never asked for the login, on first
+  launch or after a relaunch.
 
 ## Issue #189: streamed FLAC tracks play to the end (2026-12-26) ✅
 
