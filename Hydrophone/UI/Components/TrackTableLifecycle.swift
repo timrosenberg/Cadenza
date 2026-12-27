@@ -213,6 +213,17 @@ extension MusicTrackTable {
         return scroll
     }
 
+    /// The user's last visible set/order once a customizable view has
+    /// persisted one; otherwise the caller's default list. `.number` isn't in
+    /// the picker, so a saved layout without it predates the call site asking
+    /// for it. It is put back in front, or it could never be shown (#123).
+    var savedColumns: [TrackColumn] {
+        guard columnsCustomizable, let key = sortAutosaveKey,
+              let persisted = TrackColumnPreferences.persistedColumns(for: key) else { return columns }
+        let missingNumber = columns.contains(.number) && !persisted.contains(.number)
+        return missingNumber ? [.number] + persisted : persisted
+    }
+
     private func addColumns(to table: NSTableView) {
         func addFixedColumn(_ id: String, width: CGFloat) {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
@@ -222,14 +233,6 @@ extension MusicTrackTable {
             col.maxWidth = width
             table.addTableColumn(col)
         }
-        // Customizable views restore the user's last visible set/order once
-        // one has been persisted; everyone else (and a customizable view's
-        // first launch) uses the caller's default list.
-        let savedColumns: [TrackColumn] = {
-            guard columnsCustomizable, let key = sortAutosaveKey,
-                  let persisted = TrackColumnPreferences.persistedColumns(for: key) else { return columns }
-            return persisted
-        }()
         let effectiveColumns = TrackColumn.columnsAvailableForCurrentServer(
             savedColumns,
             nativeFeaturesAvailable: nativeFeaturesAvailable

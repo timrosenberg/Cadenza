@@ -99,7 +99,7 @@ struct ColumnBrowserView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 TrackTableView(tracks: presentation.tracks.songs,
-                               columns: [.title, .artist, .album, .composer, .genre, .quality, .time],
+                               columns: [.number, .title, .artist, .album, .composer, .genre, .quality, .time],
                                presentation: presentation.tracks,
                                sortAutosaveKey: "browser",
                                defaultSortKey: "title",
