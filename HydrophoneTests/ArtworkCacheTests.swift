@@ -90,7 +90,7 @@ struct ArtworkCacheTests {
             fixture.cache.prefetch([])
             ArtworkMockProtocol.state.completeHeld()
             #expect(await visible.value != nil)
-            try await Task.sleep(for: .milliseconds(50))
+            try await fixture.finishAllWork()
             #expect(ArtworkMockProtocol.state.ids == ["held-0"])
         }
     }
@@ -101,21 +101,24 @@ struct ArtworkCacheTests {
             try await waitUntil { ArtworkMockProtocol.state.ids.contains("held-0") }
             fixture.cache.setServer(baseURL: URL(string: "https://other.example.com")!)
             ArtworkMockProtocol.state.completeHeld()
-            try await Task.sleep(for: .milliseconds(100))
+            try await fixture.finishAllWork()
             #expect(ArtworkMockProtocol.state.ids == ["held-0"])
         }
     }
 
     @Test func oversizedWindowFetchesOnlyTheBoundedPrefix() async throws {
         try await withFixture { fixture in
-            fixture.cache.prefetch((0..<50).map { request("album-\($0)") })
+            let window = (0..<24).map { "album-\($0)" }
+            fixture.cache.prefetch(window.map(request))
             try await waitUntil { fixture.cache.cachedVariant(key: "album-23") != nil }
-            try await Task.sleep(for: .milliseconds(50))
-            #expect(ArtworkMockProtocol.state.ids == (0..<24).map { "album-\($0)" })
-            // A repeated window reuses the warmed entries rather than downloading again.
-            fixture.cache.prefetch((0..<24).map { request("album-\($0)") })
-            try await Task.sleep(for: .milliseconds(50))
-            #expect(ArtworkMockProtocol.state.ids.count == 24)
+            // Keep the worker busy, so it is sure to pick up the next window.
+            fixture.cache.prefetch([request("held-0")])
+            try await waitUntil { ArtworkMockProtocol.state.ids.contains("held-0") }
+            // The oversized window reuses the 24 warmed entries rather than
+            // downloading them again, and never reaches the 26 beyond the limit.
+            fixture.cache.prefetch((0..<50).map { request("album-\($0)") })
+            try await fixture.finishAllWork()
+            #expect(ArtworkMockProtocol.state.ids == window + ["held-0"])
         }
     }
 
@@ -148,11 +151,7 @@ struct ArtworkCacheTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(condition(), "Timed out waiting for artwork")
+        try #require(await artworkBecomes(condition), "Timed out waiting for artwork")
     }
 
     @Test func limiterCapsConcurrencyAndRunsEveryBody() async {
@@ -175,6 +174,18 @@ struct ArtworkCacheTests {
     }
 }
 
+/// Waits until `condition` holds, and returns as soon as it does. The limit is
+/// generous because a busy Mac can start this work seconds late (#174).
+@MainActor
+func artworkBecomes(_ condition: () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(30)
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return true
+}
+
 private actor ConcurrencyGauge {
     private(set) var active = 0
     private(set) var peak = 0
@@ -188,6 +199,7 @@ private final class ArtworkFixture {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let session: URLSession
     private var ownedCache: ArtworkCache?
+    private weak var releasedCache: ArtworkCache?
     var cache: ArtworkCache { ownedCache! }
 
     init() {
@@ -201,22 +213,30 @@ private final class ArtworkFixture {
         cache.clientBox = ClientBox(SubsonicClient(credentials: InMemoryCredentialStore(creds)))
     }
 
+    /// Lets everything already queued run to its end, after which no further
+    /// request can start. The cache's worker and image calls keep the cache alive
+    /// while they have work, so its release is the signal. The cache can't be
+    /// used afterwards.
+    func finishAllWork() async throws {
+        try #require(await releaseCache(), "Timed out waiting for artwork work to finish")
+    }
+
     func finish() async {
-        cache.prefetch([])
-        // A queued request can reach the protocol after teardown begins.
-        // Complete those too, then let the cache's worker and image calls
-        // release it before invalidating the session or removing its files.
-        ArtworkMockProtocol.state.completeHeld(stopHolding: true)
-        weak var drainingCache = ownedCache
-        ownedCache = nil
-        for _ in 0..<500 {
-            if drainingCache == nil { break }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(drainingCache == nil, "Artwork work must drain before its session is invalidated")
-        guard drainingCache == nil else { return }
+        ownedCache?.prefetch([])
+        let released = await releaseCache()
+        #expect(released, "Artwork work must drain before its session is invalidated")
+        guard released else { return }
         session.invalidateAndCancel()
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func releaseCache() async -> Bool {
+        // A queued request can reach the protocol after this begins. Complete
+        // those too.
+        ArtworkMockProtocol.state.completeHeld(stopHolding: true)
+        if let ownedCache { releasedCache = ownedCache }
+        ownedCache = nil
+        return await artworkBecomes { releasedCache == nil }
     }
 }
 

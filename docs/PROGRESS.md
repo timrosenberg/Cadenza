@@ -89,6 +89,31 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #174: artwork tests no longer fail on a busy Mac (2026-12-27) ✅
+
+- Only tests changed. No bug was found in the app.
+- **Short limit:** the waits in `ArtworkCacheTests` gave up after about 2 seconds.
+  Both artwork suites now share one wait of up to 30 seconds. It returns as soon as
+  the work is done.
+- **Weak checks:** three tests in `ArtworkCacheTests` paused briefly, then checked
+  that nothing extra was requested. On a slow Mac that could pass without proving
+  it. They now wait until the cache has finished all its work.
+- **A stuck test:** `visibleTerminalFailureObservesALaterPrefetchCompletion` could
+  ask for artwork while an earlier attempt was still failing. The app joined that
+  attempt, so the request the test waited for never came. The test now asks again.
+  With failures slowed on purpose, the old test got stuck and the new one passed.
+- **Seen to fail:** the cache was broken four ways: keeping old work after a clear,
+  keeping it after a server change, no size limit, and adding a new window to the
+  old one. The matching tests failed each time.
+- **Under load:** six full runs in a row passed at load averages of 14 to 29 on 12
+  cores. Some waits took longer than the old limit. An idle run still takes 11
+  seconds.
+- Four fixed pauses remain in `ArtworkLifecycleTests`.
+- The compiler warning in `ArtworkCacheTests` is gone, so the build has none.
+- Gate: build with zero compiler warnings; **271 tests / 287 executions, 0
+  failures/skips**; SwiftLint 0 violations. No live check applies: no app code
+  changed.
+
 ## Issue #196: test runs no longer use the real saved login (2026-12-26) ✅
 
 - The app hosts the tests, so it starts during every run. It used to look up the

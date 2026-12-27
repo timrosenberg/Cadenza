@@ -264,6 +264,11 @@ obsolete prefetch windows are replaced or cleared, shared visible loads are
 not cancelled, alternate per-song fetch ids retain album-identity reuse, and
 cache reuse and measured-size selection remain correct.
 
+Both artwork suites share `artworkBecomes`, which waits up to 30 seconds and
+returns as soon as the work is done (#174). To check that something was **not**
+requested, `ArtworkCacheTests` waits for the cache to finish all its work instead
+of pausing for a fixed time.
+
 `ArtworkLifecycleTests` hosts real `ArtworkView` instances in offscreen AppKit
 windows while stubbing only HTTP. Rendered regressions prove placeholder-to-
 ready observation, the exact bounded-recovery request count, nil-to-value and

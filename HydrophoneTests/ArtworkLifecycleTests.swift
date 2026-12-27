@@ -48,12 +48,15 @@ struct ArtworkLifecycleTests {
                 fixture.protocolState.count(for: "late-prefetch") == 4
             }
             let placeholder = snapshot(hosted.view)
-            fixture.cache.prefetch([
-                .init(coverArt: "late-prefetch", cacheKey: "album:late", size: 160)
-            ])
 
+            // The fourth attempt can still be finishing. A prefetch that joins it
+            // sends no request of its own, so ask again until one does (#174).
             try await waitUntil("prefetch request starts") {
-                fixture.protocolState.count(for: "late-prefetch") == 5
+                if fixture.protocolState.count(for: "late-prefetch") == 5 { return true }
+                fixture.cache.prefetch([
+                    .init(coverArt: "late-prefetch", cacheKey: "album:late", size: 160)
+                ])
+                return false
             }
             #expect(fixture.cache.cachedVariant(key: "album:late") == nil)
             fixture.protocolState.completeHeld(id: "late-prefetch")
@@ -245,11 +248,7 @@ struct ArtworkLifecycleTests {
     }
 
     private func waitUntil(_ description: String, _ condition: () -> Bool) async throws {
-        for _ in 0..<300 {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(condition(), "Timed out waiting for \(description)")
+        try #require(await artworkBecomes(condition), "Timed out waiting for \(description)")
     }
 }
 
@@ -299,12 +298,9 @@ private final class ArtworkLifecycleFixture {
         protocolState.completeAllHeld()
         let drainingCache = WeakArtworkCache(ownedCache)
         ownedCache = nil
-        for _ in 0..<500 {
-            if drainingCache.value == nil { break }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(drainingCache.value == nil, "Artwork lifecycle work must drain before teardown")
-        guard drainingCache.value == nil else { return }
+        let drained = await artworkBecomes { drainingCache.value == nil }
+        #expect(drained, "Artwork lifecycle work must drain before teardown")
+        guard drained else { return }
         session.invalidateAndCancel()
         try? FileManager.default.removeItem(at: directory)
     }
