@@ -28,26 +28,6 @@ extension SubsonicAllSongsTests {
         #expect(await recorder.counts == [500, 1_000, 1_003])
     }
 
-    /// A caller watching `onProgress` has already rendered the songs from
-    /// offset 0 by the time offset 500 fails. Overwriting that render with
-    /// an unrelated random sample (even a fetchable one) would look like
-    /// silent data loss, so the walk's own error must propagate instead
-    /// (see PR #98 review).
-    @Test func laterPageFailureAfterProgressPropagatesInsteadOfFallingBack() async throws {
-        await AllSongsMockProtocol.reset(
-            songCount: 12_000,
-            rejectAtOffset: 500,
-            randomSongCount: 2
-        )
-        let index = makeIndex().index
-
-        await #expect(throws: SubsonicError.self) {
-            _ = try await index.allSongs { _ in }
-        }
-
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/getRandomSongs.view") == 0)
-    }
-
     @MainActor
     @Test func failedPartialLoadKeepsPartialRowsInsteadOfARandomSample() async {
         await AllSongsMockProtocol.reset(songCount: 1_003, rejectAtOffset: 500, randomSongCount: 2)

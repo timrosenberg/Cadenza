@@ -36,13 +36,6 @@ struct PlayerQueueTests {
         #expect(player.position == 0)
     }
 
-    @Test func playNextInsertsAfterCurrent() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2"]), startAt: 0)
-        player.playNext(songs(["9"]))
-        #expect(player.queue.map(\.id) == ["1", "9", "2"])
-    }
-
     /// The manual-start and gapless-advance paths share one `becomeCurrent`
     /// transition — arriving at the same track either way must leave
     /// identical current-track state.

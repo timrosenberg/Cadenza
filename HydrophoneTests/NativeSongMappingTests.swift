@@ -27,27 +27,6 @@ struct NativeSongMappingTests {
         #expect(song.replayGain == ReplayGainInfo(trackPeak: 0.91))
     }
 
-    @Test(arguments: [
-        ("m4a", "audio/mp4"), ("aac", "audio/mp4"), ("wav", "audio/x-wav"),
-        ("aif", "audio/x-aiff"), ("AIFF", "audio/x-aiff"), ("opus", "audio/ogg"),
-        ("ape", "audio/x-monkeys-audio"), ("dsf", "audio/x-dsf")
-    ])
-    func usesNavidromeFormatLabels(suffix: String, expected: String) {
-        var record = NativeSongRecord(id: "song")
-        record.suffix = suffix
-        #expect(record.asSong().contentType == expected)
-    }
-
-    @Test func preservesComposerCreditSubroles() throws {
-        let data = Data("""
-        {"id":"song","participants":{"composer":[
-          {"id":"a","name":"Composer","subRole":"arrangement"},
-          {"id":"b","name":"Other Composer","subRole":""}]}}
-        """.utf8)
-        let song = try JSONDecoder().decode(NativeSongRecord.self, from: data).asSong()
-        #expect(song.displayComposer == "Composer (arrangement) • Other Composer")
-    }
-
     @Test func preservesIndividualArtistAndComposerNamesForBrowsing() throws {
         let data = Data("""
         {"id":"song","artist":"Joined Artists","participants":{

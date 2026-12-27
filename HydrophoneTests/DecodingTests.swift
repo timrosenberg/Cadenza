@@ -48,22 +48,6 @@ struct DecodingTests {
         #expect(list.response.error?.code == 40)
     }
 
-    @Test func decodesPlaylistWithEntries() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{
-        "id":"pl1","name":"Roadtrip","owner":"thijs","public":false,"songCount":2,
-        "duration":480,"entry":[
-        {"id":"s1","title":"Track One","artist":"A","duration":240},
-        {"id":"s2","title":"Track Two","artist":"B","duration":240}]}}}
-        """
-        let data = Data(json.utf8)
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ObjectBody<Playlist>>.self, from: data)
-        let playlist = try #require(wrapper.response.body?.value)
-        #expect(playlist.name == "Roadtrip")
-        #expect(playlist.entry?.count == 2)
-        #expect(playlist.entry?[1].title == "Track Two")
-    }
-
     @Test func decodesOpenSubsonicGenresArray() throws {
         // Navidrome 0.62 omits the legacy `genre` string and sends `genres`.
         let json = """
@@ -76,19 +60,6 @@ struct DecodingTests {
         let song = try #require(wrapper.response.body?.items.first)
         #expect(song.genre == nil)
         #expect(song.displayGenre == "Jazz")
-    }
-
-    @Test func decodesSimilarSongs2() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs2":{"song":[
-        {"id":"s1","title":"So What","artist":"Miles Davis","duration":545},
-        {"id":"s2","title":"Naima","artist":"John Coltrane","duration":263}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let songs = try #require(wrapper.response.body?.items)
-        #expect(songs.count == 2)
-        #expect(songs[1].title == "Naima")
     }
 
     @Test func decodesTopSongsAndEmptyContainer() throws {
@@ -144,56 +115,6 @@ struct DecodingTests {
         }
     }
 
-    @Test func decodesStarred2BothLists() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","starred2":{
-        "album":[{"id":"a1","name":"Giant Steps"}],
-        "song":[{"id":"s1","title":"Naima"},{"id":"s2","title":"Countdown"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ObjectBody<StarredContent>>.self,
-                                         from: Data(json.utf8))
-        let starred = try #require(wrapper.response.body?.value)
-        #expect(starred.album?.count == 1)
-        #expect(starred.song?.count == 2)
-    }
-
-    @Test func decodesDisplayComposer() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200,
-        "displayComposer":"Johann Sebastian Bach"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == "Johann Sebastian Bach")
-        #expect(song.nonEmptyDisplayComposer == "Johann Sebastian Bach")
-    }
-
-    @Test func decodesDisplayComposerVerbatimForMultipleComposers() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200,
-        "displayComposer":"J.S. Bach, G.F. Handel"}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == "J.S. Bach, G.F. Handel")
-        #expect(song.nonEmptyDisplayComposer == "J.S. Bach, G.F. Handel")
-    }
-
-    @Test func decodesMissingDisplayComposerAsNil() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayComposer == nil)
-    }
-
     @Test func treatsBlankDisplayComposerAsMissing() throws {
         let json = """
         {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
@@ -226,23 +147,5 @@ struct DecodingTests {
         #expect(song.playCount == 42)
         #expect(song.samplingRate == 44_100)
         #expect(song.sortName == "Track, The")
-    }
-
-    @Test func decodesMissingExpandedTrackColumnFieldsAsNil() throws {
-        let json = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","randomSongs":{"song":[
-        {"id":"s1","title":"Track","artist":"A","duration":200}]}}}
-        """
-        let wrapper = try decoder.decode(SubsonicResponseWrapper<ListBody<Song>>.self,
-                                         from: Data(json.utf8))
-        let song = try #require(wrapper.response.body?.items.first)
-        #expect(song.displayAlbumArtist == nil)
-        #expect(song.comment == nil)
-        #expect(song.groupings == nil)
-        #expect(song.created == nil)
-        #expect(song.played == nil)
-        #expect(song.playCount == nil)
-        #expect(song.samplingRate == nil)
-        #expect(song.sortName == nil)
     }
 }

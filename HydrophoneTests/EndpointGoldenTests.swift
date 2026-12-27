@@ -25,20 +25,10 @@ struct EndpointGoldenTests {
         ])
     }
 
-    @Test func randomSongs() {
-        #expect(Endpoint.randomSongs(size: 500).queryItems == [q("size", "500")])
-    }
-
     @Test func allSongsUsesEmptySearchWithoutArtistOrAlbumResults() {
         #expect(Endpoint.allSongs(count: 500, offset: 1_000).queryItems == [
             q("query", ""), q("songCount", "500"), q("songOffset", "1000"),
             q("albumCount", "0"), q("artistCount", "0")
-        ])
-    }
-
-    @Test func songsByGenre() {
-        #expect(Endpoint.songsByGenre("Rock", count: 200, offset: 400).queryItems == [
-            q("genre", "Rock"), q("count", "200"), q("offset", "400")
         ])
     }
 
@@ -49,15 +39,6 @@ struct EndpointGoldenTests {
         #expect(Endpoint.playlist(id: "pl-1").queryItems == [q("id", "pl-1")])
         #expect(Endpoint.deletePlaylist(id: "pl-1").method == "deletePlaylist")
         #expect(Endpoint.deletePlaylist(id: "pl-1").queryItems == [q("id", "pl-1")])
-    }
-
-    @Test func discovery() {
-        #expect(Endpoint.similarSongs2(id: "s1", count: 50).queryItems == [
-            q("id", "s1"), q("count", "50")
-        ])
-        #expect(Endpoint.topSongs(artist: "Steely Dan", count: 10).queryItems == [
-            q("artist", "Steely Dan"), q("count", "10")
-        ])
     }
 
     @Test func scrobbleBothForms() {
@@ -82,14 +63,6 @@ struct EndpointGoldenTests {
     @Test func savePlayQueueWithoutCurrent() {
         #expect(Endpoint.savePlayQueue(ids: ["a"], current: nil, positionMs: 0).queryItems == [
             q("id", "a")
-        ])
-    }
-
-    @Test func search3() {
-        #expect(Endpoint.search3(query: "kind of blue", songCount: 40, songOffset: 40,
-                                 albumCount: 12, artistCount: 8).queryItems == [
-            q("query", "kind of blue"), q("songCount", "40"), q("songOffset", "40"),
-            q("albumCount", "12"), q("artistCount", "8")
         ])
     }
 

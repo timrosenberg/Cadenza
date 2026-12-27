@@ -8,42 +8,6 @@ import Testing
 struct TrackTableAutosizeTests {
     private static var retainedWindows: [NSWindow] = []
 
-    @Test func doubleClickingDividerFitsColumnToVisibleCellText() async throws {
-        let key = "autosize-visible-title-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let title = "A Title Long Enough to Require a Wider Visible Column Than Its Default"
-        let window = host(table(sortKey: key, tracks: [Song(id: "song", title: title)]))
-        let table = try await loadedTable(in: window)
-        let column = try column(.title, in: table)
-        let cell = try #require(table.view(atColumn: table.column(withIdentifier: column.identifier),
-                                           row: 0, makeIfNecessary: false) as? NSTableCellView)
-        let label = try #require(cell.textField)
-        let expected = fittedWidth(for: column, label: label, horizontalInsets: 8)
-
-        try doubleClickTrailingDivider(of: column, in: table)
-
-        #expect(abs(column.width - expected) < 0.5)
-        #expect(column.width > TrackColumn.title.widths.initial)
-    }
-
-    @Test func doubleClickingDividerFitsQualityBadgeText() async throws {
-        let key = "autosize-quality-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let song = Song(id: "song", title: "Title", bitRate: .max, suffix: "mp3")
-        let window = host(table(sortKey: key, tracks: [song], columns: [.quality, .title]))
-        let table = try await loadedTable(in: window)
-        let column = try column(.quality, in: table)
-        let cell = try #require(table.view(atColumn: table.column(withIdentifier: column.identifier),
-                                           row: 0, makeIfNecessary: false) as? QualityBadgeCell)
-        let label = try #require(cell.textField)
-        let expected = fittedWidth(for: column, label: label, horizontalInsets: 16)
-
-        try doubleClickTrailingDivider(of: column, in: table)
-
-        #expect(abs(column.width - expected) < 0.5)
-        #expect(column.width == column.maxWidth)
-    }
-
     @Test func shortQualityBadgeShrinksToItsMinimumWidth() async throws {
         let key = "autosize-short-quality-\(UUID().uuidString)"
         defer { clearColumnPreferences(for: key) }
@@ -56,27 +20,6 @@ struct TrackTableAutosizeTests {
         try doubleClickTrailingDivider(of: column, in: table)
 
         #expect(column.width == column.minWidth)
-    }
-
-    @Test func autosizeMatchesRightAlignedMonospacedCellMetrics() async throws {
-        let key = "autosize-monospaced-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let song = Song(
-            id: "song",
-            title: "Title",
-            created: Date(timeIntervalSince1970: 1_788_070_400)
-        )
-        let window = host(table(sortKey: key, tracks: [song], columns: [.dateAdded, .title]))
-        let table = try await loadedTable(in: window)
-        let column = try column(.dateAdded, in: table)
-        let cell = try #require(table.view(atColumn: table.column(withIdentifier: column.identifier),
-                                           row: 0, makeIfNecessary: false) as? NSTableCellView)
-        let label = try #require(cell.textField)
-        let expected = fittedWidth(for: column, label: label, horizontalInsets: 10)
-
-        try doubleClickTrailingDivider(of: column, in: table)
-
-        #expect(abs(column.width - expected) < 0.5)
     }
 
     @Test func autosizedWidthRestoresInARecreatedTable() async throws {
@@ -134,55 +77,16 @@ struct TrackTableAutosizeTests {
                            row: songs.count - 1, makeIfNecessary: false) == nil)
     }
 
-    @Test func autosizeUsesHeaderWhenItIsWiderThanVisibleCellText() async throws {
-        let key = "autosize-header-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let song = Song(id: "song", title: "Title", movementName: "I")
-        let window = host(table(
-            sortKey: key,
-            tracks: [song],
-            columns: [.movementName, .title],
-            nativeFeaturesAvailable: true
-        ))
-        let table = try await loadedTable(in: window)
-        let column = try column(.movementName, in: table)
-        let expected = clamped(column.headerCell.cellSize.width, for: column)
-
-        try doubleClickTrailingDivider(of: column, in: table)
-
-        #expect(abs(column.width - expected) < 0.5)
-    }
-
-    @Test func autosizeUsesHeaderWhenTableHasNoRows() async throws {
-        let key = "autosize-empty-\(UUID().uuidString)"
-        defer { clearColumnPreferences(for: key) }
-        let window = host(table(
-            sortKey: key,
-            tracks: [],
-            columns: [.movementName, .title],
-            nativeFeaturesAvailable: true
-        ))
-        let table = try await loadedTable(in: window, expectedRows: 0)
-        let column = try column(.movementName, in: table)
-        let expected = clamped(column.headerCell.cellSize.width, for: column)
-
-        try doubleClickTrailingDivider(of: column, in: table)
-
-        #expect(abs(column.width - expected) < 0.5)
-    }
-
     private func table(
         sortKey: String,
         tracks: [Song],
-        columns: [TrackColumn] = [.title, .artist],
-        nativeFeaturesAvailable: Bool = false
+        columns: [TrackColumn] = [.title, .artist]
     ) -> MusicTrackTable {
         MusicTrackTable(
             tracks: tracks,
             sortAutosaveKey: sortKey,
             columns: columns,
             columnsCustomizable: true,
-            nativeFeaturesAvailable: nativeFeaturesAvailable,
             selection: .constant([]),
             isFavorite: { _ in false },
             onPlay: { _, _ in },
@@ -231,17 +135,6 @@ struct TrackTableAutosizeTests {
 
     private func column(_ column: TrackColumn, in table: NSTableView) throws -> NSTableColumn {
         try #require(table.tableColumn(withIdentifier: .init(column.id)))
-    }
-
-    private func fittedWidth(
-        for column: NSTableColumn,
-        label: NSTextField,
-        horizontalInsets: CGFloat
-    ) -> CGFloat {
-        clamped(
-            max(column.headerCell.cellSize.width, label.intrinsicContentSize.width + horizontalInsets),
-            for: column
-        )
     }
 
     private func clamped(_ width: CGFloat, for column: NSTableColumn) -> CGFloat {

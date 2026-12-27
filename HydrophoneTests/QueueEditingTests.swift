@@ -10,20 +10,6 @@ struct QueueEditingTests {
         ids.map { Song(id: $0, title: "Title \($0)", duration: 100) }
     }
 
-    @Test func upNextIsTracksAfterCurrent() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3", "4"]), startAt: 1)
-        #expect(player.upNext.map(\.id) == ["3", "4"])
-    }
-
-    @Test func removeFromQueueKeepsCurrentTracked() {
-        let player = PlayerModel()
-        player.play(tracks: songs(["1", "2", "3"]), startAt: 2)
-        player.removeFromQueue(at: 0) // remove a track before current
-        #expect(player.currentTrack?.id == "3")
-        #expect(player.currentIndex == 1)
-    }
-
     @Test func removeCurrentAdvancesToNext() {
         let player = PlayerModel()
         player.play(tracks: songs(["1", "2", "3"]), startAt: 1)

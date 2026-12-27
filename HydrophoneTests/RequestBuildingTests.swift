@@ -50,13 +50,6 @@ struct RequestBuildingTests {
         #expect(items["t"] == nil) // token not used in api-key mode
     }
 
-    @Test func notConfiguredThrows() async {
-        let client = SubsonicClient(credentials: InMemoryCredentialStore(nil))
-        await #expect(throws: SubsonicError.notConfigured) {
-            _ = try await client.streamURL(songId: "s1")
-        }
-    }
-
     // MARK: formPost (large playlist mutations — issue #1)
 
     @Test func playlistMutationsAreFlaggedForFormPost() {

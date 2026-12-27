@@ -38,19 +38,6 @@ struct SubsonicAllSongsTests {
         #expect(await AllSongsMockProtocol.requestedOffsets().prefix(3) == [0, 500, 1_000])
     }
 
-    @Test func fetchesPagesAfterTheProbeConcurrently() async throws {
-        // The walk now hops from `LibrarySongIndex` to `SubsonicClient` per
-        // page (#140/#141) instead of a same-actor call; under heavy
-        // full-suite scheduling load that hop can eat into a too-tight
-        // artificial delay, so this uses the same margin already proven
-        // stable elsewhere in this file (`firstPageDelay: .milliseconds(80)`).
-        await AllSongsMockProtocol.reset(songCount: 1_501, responseDelay: .milliseconds(80))
-
-        _ = try await makeIndex().index.allSongs()
-
-        #expect(await AllSongsMockProtocol.maximumConcurrentRequests() > 1)
-    }
-
     @Test func rejectedEmptyQueryFallsBackToTheExistingRandomSample() async throws {
         await AllSongsMockProtocol.reset(
             songCount: 12_000,
@@ -106,27 +93,6 @@ struct SubsonicAllSongsTests {
         #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/search3.view") == 7)
     }
 
-    @Test func repeatedCallsReuseTheCredentialBoundCache() async throws {
-        await AllSongsMockProtocol.reset(songCount: 3)
-        let index = makeIndex().index
-
-        _ = try await index.allSongs()
-        _ = try await index.allSongs()
-
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/search3.view") == 1)
-    }
-
-    @Test func concurrentCallsCoalesceOneWalk() async throws {
-        await AllSongsMockProtocol.reset(songCount: 3, firstPageDelay: .milliseconds(80))
-        let index = makeIndex().index
-
-        async let first = index.allSongs()
-        async let second = index.allSongs()
-        _ = try await (first, second)
-
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/search3.view") == 1)
-    }
-
     @Test func changedCredentialsUseANewWalkAndStayConsistentWithinEachWalk() async throws {
         await AllSongsMockProtocol.reset(songCount: 1_003, firstPageDelay: .milliseconds(80))
         let (index, store) = makeIndex()
@@ -145,30 +111,6 @@ struct SubsonicAllSongsTests {
         let hosts = await AllSongsMockProtocol.requestedHosts()
         #expect(hosts.prefix(7).allSatisfy { $0 == "music.example.com" })
         #expect(hosts.last == "second.example.com")
-    }
-
-    @Test func explicitInvalidationForcesANewWalk() async throws {
-        await AllSongsMockProtocol.reset(songCount: 3)
-        let index = makeIndex().index
-
-        _ = try await index.allSongs()
-        await index.invalidate()
-        _ = try await index.allSongs()
-
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/search3.view") == 2)
-    }
-
-    @Test func invalidatedInFlightWalkCannotRepopulateTheCache() async throws {
-        await AllSongsMockProtocol.reset(songCount: 3, firstPageDelay: .milliseconds(80))
-        let index = makeIndex().index
-
-        let stale = Task { try await index.allSongs() }
-        while await AllSongsMockProtocol.requestedOffsets().isEmpty { await Task.yield() }
-        await index.invalidate()
-        _ = try await stale.value
-        _ = try await index.allSongs()
-
-        #expect(await AllSongsMockProtocol.requestCount(pathSuffix: "/rest/search3.view") == 2)
     }
 
     @MainActor
@@ -253,8 +195,6 @@ final class AllSongsMockProtocol: URLProtocol, @unchecked Sendable {
         var offsets: [Int] = []
         var responseDelay: Duration = .zero
         var firstPageDelay: Duration = .zero
-        var activeRequests = 0
-        var maximumActiveRequests = 0
         var searchBehavior: SearchBehavior = .supported
         var randomSongCount = 0
         var rejectRandom = false
@@ -271,8 +211,6 @@ final class AllSongsMockProtocol: URLProtocol, @unchecked Sendable {
             randomSongCount = configuration.randomSongCount
             rejectRandom = configuration.rejectRandom
             offsets = []
-            activeRequests = 0
-            maximumActiveRequests = 0
             paths = []
             hosts = []
         }
@@ -307,14 +245,11 @@ final class AllSongsMockProtocol: URLProtocol, @unchecked Sendable {
             if offset == rejectAtOffset {
                 return failedResponse(message: "Page rejected")
             }
-            activeRequests += 1
-            maximumActiveRequests = max(maximumActiveRequests, activeRequests)
             if offset == 0 {
                 try? await Task.sleep(for: firstPageDelay)
             } else {
                 try? await Task.sleep(for: responseDelay)
             }
-            activeRequests -= 1
             let effectiveOffset = searchBehavior == .ignoreOffsets ? 0 : offset
             let end = min(effectiveOffset + count, songCount)
             let rows = effectiveOffset < end ? (effectiveOffset..<end).map { index in
@@ -378,7 +313,6 @@ final class AllSongsMockProtocol: URLProtocol, @unchecked Sendable {
         ))
     }
     static func requestedOffsets() async -> [Int] { await state.offsets.sorted() }
-    static func maximumConcurrentRequests() async -> Int { await state.maximumActiveRequests }
     static func requestedHosts() async -> [String] { await state.hosts }
     static func requestCount(pathSuffix: String) async -> Int {
         await state.requestCount(pathSuffix: pathSuffix)

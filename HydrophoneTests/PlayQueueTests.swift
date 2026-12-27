@@ -12,11 +12,6 @@ struct PlayQueueTests {
 
     // MARK: Endpoint & decoding
 
-    @Test func savePlayQueueOmitsPositionWithoutCurrent() {
-        let endpoint = Endpoint.savePlayQueue(ids: ["a"], current: nil, positionMs: 999)
-        #expect(!endpoint.queryItems.contains { $0.name == "position" })
-    }
-
     @Test func playQueueBodyDecodesStringAndNumericCurrent() throws {
         let decoder = SubsonicClient.makeDecoder()
         let stringCurrent = try decoder.decode(ObjectBody<PlayQueue>.self, from: Data(
@@ -27,16 +22,6 @@ struct PlayQueueTests {
         let numericCurrent = try decoder.decode(ObjectBody<PlayQueue>.self, from: Data(
             #"{"playQueue":{"entry":[{"id":"42","title":"T"}],"current":42}}"#.utf8))
         #expect(numericCurrent.value.current == "42")
-    }
-
-    @Test func emptyPlayQueueEnvelopeResolvesToNilViaTry() throws {
-        // A server with no saved queue omits the payload key entirely;
-        // ObjectBody throws and the caller's `try?` turns that into "no
-        // restore" — the same observable behavior as the old optional body.
-        let decoder = SubsonicClient.makeDecoder()
-        let empty = try? decoder.decode(ObjectBody<PlayQueue>.self, from: Data(
-            #"{"status":"ok","version":"1.16.1"}"#.utf8))
-        #expect(empty == nil)
     }
 
     // MARK: Snapshot

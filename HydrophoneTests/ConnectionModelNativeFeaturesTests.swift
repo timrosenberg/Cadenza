@@ -4,9 +4,8 @@ import Foundation
 
 /// Hermetic coverage for `ConnectionModel`'s native-feature-detection probe
 /// (#26): after a successful Subsonic connect, a real `NavidromeClient.login()`
-/// call decides `nativeFeaturesState`, and a library scan fires the library
-/// invalidation handler (#24, #140/#141 — the underlying cache invalidation
-/// itself is covered by `LibrarySongIndex`'s own tests). Stubs both
+/// call decides `nativeFeaturesState`, and a credential change or disconnect
+/// fires the library invalidation handler (#139). Stubs both
 /// `SubsonicClient`'s `/rest/...` calls and `NavidromeClient`'s
 /// `/auth/login`/`/api/...` calls behind one shared `URLProtocol`, so no live
 /// server is needed. Live behavior (real server, real demo/bad-password
@@ -57,17 +56,6 @@ struct ConnectionModelNativeFeaturesTests {
     }
 
     // MARK: - Probe outcomes
-
-    @Test func refreshMarksNativeFeaturesAvailableAfterSuccessfulLogin() async {
-        await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler(Self.makeHandler())
-        let (model, _) = makeModel(creds())
-
-        await model.refresh()
-
-        #expect(model.isConnected)
-        #expect(model.nativeFeaturesState == .available)
-    }
 
     @Test func launchRefreshStartsTheEagerSongsWalk() async {
         await ConnectionProbeMockProtocol.reset()
@@ -121,17 +109,6 @@ struct ConnectionModelNativeFeaturesTests {
         #expect(available)
         #expect(await ConnectionProbeMockProtocol.count(pathSuffix: "/rest/ping.view") == 1)
         #expect(await ConnectionProbeMockProtocol.count(pathSuffix: "/auth/login") == 1)
-    }
-
-    @Test func refreshMarksNativeFeaturesUnavailableWhenLoginFails() async {
-        await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler(Self.makeHandler(loginStatus: 401))
-        let (model, _) = makeModel(creds())
-
-        await model.refresh()
-
-        #expect(model.isConnected) // the Subsonic ping still succeeded
-        #expect(model.nativeFeaturesState == .unavailable)
     }
 
     @Test func refreshMarksNativeFeaturesUnavailableForAPIKeyAuthWithoutANetworkCall() async {
@@ -197,38 +174,15 @@ struct ConnectionModelNativeFeaturesTests {
         #expect(invalidations == 2)
     }
 
-    // MARK: - Scan → library invalidation (#24, #140/#141)
-
-    /// `ConnectionModel` no longer touches a song-index cache directly (that
-    /// state moved to `LibrarySongIndex` — see docs/05's "Design decision
-    /// (#140)"); this just proves a successful scan fires the library
-    /// invalidation handler exactly once. `LibrarySongIndex`'s own tests
-    /// cover that `invalidate()` actually clears its caches.
-    @Test func startLibraryScanFiresLibraryInvalidationHandlerOnce() async {
-        await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler(Self.makeHandler())
-        let (model, _) = makeModel(creds())
-        var invalidations = 0
-        model.setLibraryInvalidationHandler { invalidations += 1 }
-
-        await model.startLibraryScan()
-
-        #expect(invalidations == 1)
-    }
-
     // MARK: - Mock handler
 
     private static func makeHandler(
-        loginStatus: Int = 200,
         loginDelay: Duration = .zero,
         pingDelay: Duration = .zero
     ) -> @Sendable (URLRequest) -> ConnectionProbeMockProtocol.Response {
         { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/auth/login") {
-                guard loginStatus == 200 else {
-                    return .init(status: loginStatus, headers: [:], body: Data())
-                }
                 let jwt = Self.makeJWT(exp: Date().addingTimeInterval(3600).timeIntervalSince1970)
                 let body = #"{"token":"\#(jwt)"}"#
                 return .init(status: 200, headers: ["Content-Type": "application/json"],

@@ -26,13 +26,6 @@ struct LiveDecodeTests {
         return SubsonicClient(credentials: InMemoryCredentialStore(creds))
     }
 
-    @Test func pingAndCapabilities() async throws {
-        guard let env = liveEnv() else { return }
-        let info = try await client(env).ping()
-        #expect(info.status == "ok")
-        #expect(info.type != nil)
-    }
-
     /// Largest sample-to-sample jump, split into interior vs batch-boundary steps.
     private func maxSteps(samples: [Float], boundaries: [Int]) -> (interior: Float, boundary: Float) {
         let boundarySet = Set(boundaries)

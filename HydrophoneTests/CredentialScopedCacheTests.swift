@@ -88,8 +88,8 @@ struct CredentialScopedCacheTests {
         #expect(await counter.count == 2)
     }
 
-    /// Mirrors `SubsonicAllSongsTests.invalidatedInFlightWalkCannotRepopulateTheCache`:
-    /// actor reentrancy means `invalidate()` can run while a build is still
+    /// Covers both library walks, which share this cache (#141): actor
+    /// reentrancy means `invalidate()` can run while a build is still
     /// awaiting its (gated, in this test) result. That build's eventual
     /// completion must not resurrect the cache it was told to drop.
     @Test func invalidationDuringInFlightBuildIsNotClobberedByItsCompletion() async throws {

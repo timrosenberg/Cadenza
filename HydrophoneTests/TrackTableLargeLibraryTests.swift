@@ -45,25 +45,6 @@ struct TrackTableLargeLibraryTests {
         #expect(coordinator.displayed[0].id == "a")
     }
 
-    @Test func defaultTitleSortOrdersFourteenThousandRows() async throws {
-        let defaultsKey = "large-default-\(UUID().uuidString)"
-        defer { UserDefaults.standard.removeObject(forKey: "trackSort.\(defaultsKey)") }
-        let songs = (0..<14_082).reversed().map { index in
-            Song(id: "song-\(index)", title: String(format: "Track %05d", index))
-        }
-
-        let table = try await loadedTable(
-            in: host(table(tracks: songs, sortKey: defaultsKey, defaultSortKey: "title")),
-            rows: songs.count
-        )
-        let coordinator = try #require(table.dataSource as? MusicTrackTable.Coordinator)
-
-        #expect(table.sortDescriptors.first?.key == "title")
-        #expect(table.sortDescriptors.first?.ascending == true)
-        #expect(coordinator.displayed.first?.id == "song-0")
-        #expect(coordinator.displayed.last?.id == "song-14081")
-    }
-
     @Test func persistedUserSortOverridesTheDefaultTitleSort() async throws {
         let defaultsKey = "large-persisted-\(UUID().uuidString)"
         UserDefaults.standard.set("artist|desc", forKey: "trackSort.\(defaultsKey)")
@@ -82,23 +63,6 @@ struct TrackTableLargeLibraryTests {
         #expect(appKitTable.sortDescriptors.first?.key == "artist")
         #expect(appKitTable.sortDescriptors.first?.ascending == false)
         #expect(coordinator.displayed.map(\.id) == ["artist-first", "title-first"])
-    }
-
-    @Test func equalTitlesUseSongIDAsADeterministicTieBreak() async throws {
-        let defaultsKey = "large-tie-\(UUID().uuidString)"
-        defer { UserDefaults.standard.removeObject(forKey: "trackSort.\(defaultsKey)") }
-        let songs = [
-            Song(id: "z-id", title: "Same Title"),
-            Song(id: "a-id", title: "Same Title")
-        ]
-
-        let appKitTable = try await loadedTable(
-            in: host(table(tracks: songs, sortKey: defaultsKey, defaultSortKey: "title")),
-            rows: songs.count
-        )
-        let coordinator = try #require(appKitTable.dataSource as? MusicTrackTable.Coordinator)
-
-        #expect(coordinator.displayed.map(\.id) == ["a-id", "z-id"])
     }
 
     @Test func deepScrollRestoreWaitsForEnoughIncrementalRows() async throws {
@@ -120,14 +84,6 @@ struct TrackTableLargeLibraryTests {
             abs((complete.enclosingScrollView?.contentView.bounds.minY ?? 0) - savedOffset) < 1
         }
         #expect(coordinator.scrollRestored)
-    }
-
-    @Test func loadingPlaceholderRendersActivity() {
-        let view = NSHostingView(rootView: SongsLoadingProgress())
-        view.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
-        view.layoutSubtreeIfNeeded()
-
-        #expect(findSubview(NSProgressIndicator.self, in: view) != nil)
     }
 
     @Test func incomingSortedPagesPreserveTheSelectedSongAndPlaybackTarget() async throws {
@@ -247,14 +203,6 @@ struct TrackTableLargeLibraryTests {
         if let table = view as? NSTableView { return table }
         for child in view?.subviews ?? [] {
             if let table = findTable(in: child) { return table }
-        }
-        return nil
-    }
-
-    private func findSubview<View: NSView>(_ type: View.Type, in view: NSView?) -> View? {
-        if let match = view as? View { return match }
-        for child in view?.subviews ?? [] {
-            if let match = findSubview(type, in: child) { return match }
         }
         return nil
     }

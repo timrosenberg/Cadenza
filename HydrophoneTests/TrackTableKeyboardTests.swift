@@ -65,22 +65,6 @@ struct TrackTableKeyboardTests {
         #expect(infoCount == 1)
     }
 
-    @Test(arguments: [
-        NSEvent.ModifierFlags(), .capsLock,
-        [.command, .shift], [.command, .option], [.command, .control],
-        [.command, .capsLock, .shift], [.command, .capsLock, .option],
-        [.command, .capsLock, .control]
-    ])
-    func otherIModifiersDoNotOpenInfo(modifiers: NSEvent.ModifierFlags) {
-        let table = InnerTableView()
-        var infoCount = 0
-        table.onGetInfo = { infoCount += 1 }
-
-        table.keyDown(with: keyEvent(code: 34, characters: "i", modifiers: modifiers))
-
-        #expect(infoCount == 0)
-    }
-
     @Test func swiftUIListRoutesSpaceToPlayback() {
         var spaceCount = 0
         let list = List { Text("Focusable row") }

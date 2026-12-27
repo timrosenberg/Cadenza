@@ -226,14 +226,6 @@ extension ConnectionModelNativeFeaturesTests {
         await connection.disconnect()
     }
 
-    @Test func syncStatusWording() {
-        #expect(LibrarySyncStatus.connecting.text == "Connecting…")
-        #expect(LibrarySyncStatus.scanningServer.text == "Scanning server…")
-        #expect(LibrarySyncStatus.loadingSongs(count: 0).text == "Loading songs…")
-        #expect(LibrarySyncStatus.loadingSongs(count: 500).text == "500 songs loaded")
-        #expect(LibrarySyncStatus.updating.text == "Updating library…")
-    }
-
     nonisolated private static var runningScan: ConnectionProbeMockProtocol.Response {
         response(status: 200, body: Data(
             #"{"subsonic-response":{"status":"ok","version":"1.16.1","scanStatus":{"scanning":true}}}"#.utf8

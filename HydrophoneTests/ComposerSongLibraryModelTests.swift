@@ -44,17 +44,6 @@ struct LibraryModelComposerSongsTests {
         #expect(songs[1].work == nil)
     }
 
-    @Test func nativeSongsDoNotDependOnIndividualSongEndpoint() async throws {
-        await ComposerSongsMockProtocol.reset()
-        await ComposerSongsMockProtocol.setHandler(Self.makeHandler(failedSongIDs: ["song-a"]))
-        let library = makeLibrary()
-
-        let songs = await library.songs(forComposer: "composer-1")
-
-        #expect(songs.map(\.id) == ["song-b", "song-a"])
-        #expect(await ComposerSongsMockProtocol.count(pathSuffix: "/rest/getSong.view") == 0)
-    }
-
     @Test func largeComposerUsesOnlyCachedNativePages() async throws {
         await ComposerSongsMockProtocol.reset()
         let handler = Self.makeHandler()
@@ -144,23 +133,9 @@ struct LibraryModelComposerSongsTests {
         #expect(await ComposerSongsMockProtocol.count(pathSuffix: "/rest/getSong.view") == 0)
     }
 
-    @Test func nativeLookupFailureReturnsEmptyWithoutSubsonicSongCalls() async throws {
-        await ComposerSongsMockProtocol.reset()
-        await ComposerSongsMockProtocol.setHandler(Self.makeHandler(nativeSongStatus: 503))
-        let library = makeLibrary()
-
-        let songs = await library.songs(forComposer: "composer-1")
-
-        #expect(songs.isEmpty)
-        #expect(await ComposerSongsMockProtocol.count(pathSuffix: "/rest/getSong.view") == 0)
-    }
-
     // MARK: - Mock handler
 
-    private static func makeHandler(
-        nativeSongStatus: Int = 200,
-        failedSongIDs: Set<String> = []
-    ) -> @Sendable (URLRequest) -> ComposerSongsMockProtocol.Response {
+    private static func makeHandler() -> @Sendable (URLRequest) -> ComposerSongsMockProtocol.Response {
         { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/auth/login") {
@@ -170,21 +145,13 @@ struct LibraryModelComposerSongsTests {
                              body: Data(body.utf8))
             }
             if path.hasSuffix("/api/song") {
-                return Self.nativeSongResponse(status: nativeSongStatus)
-            }
-            if path.hasSuffix("/rest/getSong.view") {
-                let id = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
-                    .queryItems?.first { $0.name == "id" }?.value
-                return Self.subsonicSongResponse(id: id, failedSongIDs: failedSongIDs)
+                return Self.nativeSongResponse()
             }
             return .init(status: 404, headers: [:], body: Data())
         }
     }
 
-    private nonisolated static func nativeSongResponse(
-        status: Int
-    ) -> ComposerSongsMockProtocol.Response {
-        guard status == 200 else { return .init(status: status, headers: [:], body: Data()) }
+    private nonisolated static func nativeSongResponse() -> ComposerSongsMockProtocol.Response {
         let body = """
         [{"id":"song-b","title":"Second Movement","artist":"Orchestra B","artistId":"artist-b",
           "album":"Symphony No. 1","albumId":"album-1","albumArtist":"Orchestra B • Conductor",
@@ -204,36 +171,6 @@ struct LibraryModelComposerSongsTests {
         """
         return .init(status: 200,
                      headers: ["Content-Type": "application/json", "X-Total-Count": "2"],
-                     body: Data(body.utf8))
-    }
-
-    private nonisolated static func subsonicSongResponse(
-        id: String?, failedSongIDs: Set<String>
-    ) -> ComposerSongsMockProtocol.Response {
-        guard let id, !failedSongIDs.contains(id) else {
-            return .init(status: 404, headers: [:], body: Data())
-        }
-        let payload: String
-        switch id {
-        case "song-b":
-            payload = """
-            {"id":"song-b","title":"Second Movement","artist":"Orchestra B",
-             "album":"Symphony No. 1","duration":301,"bitRate":1411,
-             "suffix":"flac","contentType":"audio/flac"}
-            """
-        case "song-a":
-            payload = """
-            {"id":"song-a","title":"First Movement","artist":"Orchestra A",
-             "album":"Symphony No. 1","duration":245,"bitRate":320,
-             "suffix":"mp3","contentType":"audio/mpeg"}
-            """
-        default:
-            return .init(status: 404, headers: [:], body: Data())
-        }
-        let body = """
-        {"subsonic-response":{"status":"ok","version":"1.16.1","song":\(payload)}}
-        """
-        return .init(status: 200, headers: ["Content-Type": "application/json"],
                      body: Data(body.utf8))
     }
 

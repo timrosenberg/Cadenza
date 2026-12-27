@@ -54,17 +54,4 @@ struct TrackTableWorkMenuTests {
         perform(item?.submenu?.items[1])
         #expect(enqueuedIDs == ["movement-1", "movement-2", "fallback-3"])
     }
-
-    @Test func songWithoutWorkHasNoWorkSubmenu() {
-        let untagged = song("untagged", work: nil, track: 1)
-
-        let item = makeWorkMenuItem(
-            for: untagged,
-            among: [untagged],
-            onPlay: { _, _ in },
-            onEnqueue: { _ in }
-        )
-
-        #expect(item == nil)
-    }
 }

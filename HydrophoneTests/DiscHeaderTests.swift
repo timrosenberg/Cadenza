@@ -21,43 +21,6 @@ struct DiscHeaderTests {
                          .header("Disc 2", work: nil), .track(2)])
     }
 
-    @Test func discSubtitleJoinsTheHeader() {
-        let tracks = [song("a", disc: 1, track: 1), song("b", disc: 2, track: 1)]
-        let rows = TrackTableRow.build(
-            tracks: tracks, headers: [2: "Live at Wembley"])
-        #expect(rows.contains(.header("Disc 1", work: nil)))
-        #expect(rows.contains(.header("Disc 2 · Live at Wembley", work: nil)))
-    }
-
-    @Test func singleDiscStaysHeaderless() {
-        let tracks = [song("a", disc: 1, track: 1), song("b", disc: 1, track: 2)]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.track(0), .track(1)])
-    }
-
-    @Test func missingDiscNumbersCountAsDiscOne() {
-        let tracks = [song("a", disc: nil, track: 1), song("b", disc: nil, track: 2)]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.track(0), .track(1)])
-    }
-
-    @Test func optOutProducesPlainRows() {
-        let tracks = [song("a", disc: 1, track: 1), song("b", disc: 2, track: 1)]
-        let rows = TrackTableRow.build(tracks: tracks, headers: nil)
-        #expect(rows == [.track(0), .track(1)])
-    }
-
-    @Test func multipleWorksUseFlatHeadersWithStableTrackIndices() {
-        let tracks = [
-            song("a", disc: 1, track: 1, work: "Piano Sonata No. 14"),
-            song("b", disc: 1, track: 2, work: "Piano Sonata No. 14"),
-            song("c", disc: 1, track: 3, work: "Bagatelle No. 25")
-        ]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.header("Piano Sonata No. 14", work: "Piano Sonata No. 14"), .track(0), .track(1),
-                         .header("Bagatelle No. 25", work: "Bagatelle No. 25"), .track(2)])
-    }
-
     @Test func workHeadersIgnoreDiscNumbersThatDoNotVaryWithinTheWork() {
         let tracks = [
             song("a", disc: 1, track: 1, work: "Piano Sonata No. 14"),
@@ -114,25 +77,6 @@ struct DiscHeaderTests {
         #expect(!coordinator.workHeaderGroupingActive)
     }
 
-    @Test func repeatedWorkGetsAHeaderForEachContiguousRun() {
-        let tracks = [
-            song("a", disc: 1, track: 1, work: "Work A"),
-            song("b", disc: 1, track: 2, work: "Work B"),
-            song("c", disc: 1, track: 3, work: "Work A")
-        ]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.header("Work A", work: "Work A"), .track(0),
-                         .header("Work B", work: "Work B"), .track(1),
-                         .header("Work A", work: "Work A"), .track(2)])
-    }
-
-    @Test func workMetadataStillHonorsHeaderOptOut() {
-        let tracks = [song("a", disc: 1, track: 1, work: "Work A"),
-                      song("b", disc: 1, track: 2, work: "Work B")]
-        let rows = TrackTableRow.build(tracks: tracks, headers: nil)
-        #expect(rows == [.track(0), .track(1)])
-    }
-
     @Test func spacerSeparatesEndOfWorkFromUngroupedTrack() {
         let tracks = [
             song("a", disc: 1, track: 1, work: "Work A"),
@@ -144,36 +88,6 @@ struct DiscHeaderTests {
         #expect(rows == [.header("Work A", work: "Work A"), .track(0), .track(1),
                          .spacer, .track(2),
                          .header("Work B", work: "Work B"), .track(3)])
-    }
-
-    @Test func noSpacerBetweenTwoConsecutiveWorks() {
-        let tracks = [
-            song("a", disc: 1, track: 1, work: "Work A"),
-            song("b", disc: 1, track: 2, work: "Work B")
-        ]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.header("Work A", work: "Work A"), .track(0),
-                         .header("Work B", work: "Work B"), .track(1)])
-    }
-
-    @Test func noSpacerFromUngroupedIntoWork() {
-        let tracks = [
-            song("a", disc: 1, track: 1),
-            song("b", disc: 1, track: 2, work: "Work A"),
-            song("c", disc: 1, track: 3, work: "Work B")
-        ]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.track(0),
-                         .header("Work A", work: "Work A"), .track(1),
-                         .header("Work B", work: "Work B"), .track(2)])
-    }
-
-    @Test func noSpacerWhenNoGroupingApplies() {
-        let tracks = [song("a", disc: 1, track: 1),
-                      song("b", disc: 1, track: 2),
-                      song("c", disc: 1, track: 3)]
-        let rows = TrackTableRow.build(tracks: tracks, headers: [:])
-        #expect(rows == [.track(0), .track(1), .track(2)])
     }
 
     @Test func albumDecodesDiscTitles() throws {

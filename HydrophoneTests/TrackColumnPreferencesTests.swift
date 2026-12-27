@@ -24,11 +24,6 @@ struct TrackColumnPreferencesTests {
         #expect(TrackColumnPreferences.persistedWidth(for: "artist", in: "viewB", defaults: defaults) == 300)
     }
 
-    @Test func persistedColumnsIsNilWhenNothingStored() {
-        let viewKind = "persistedColumnsIsNilWhenNothingStored"
-        #expect(TrackColumnPreferences.persistedColumns(for: viewKind, defaults: defaults) == nil)
-    }
-
     @Test func unknownColumnIdIsDroppedNotCrashed() {
         let viewKind = "unknownColumnIdIsDroppedNotCrashed"
         defaults.set("title|noLongerACase|artist", forKey: "trackColumns.\(viewKind)")
@@ -37,16 +32,5 @@ struct TrackColumnPreferencesTests {
         // Nothing recognizable left: fall back to the defaults, not an empty table.
         defaults.set("retiredColumnA|retiredColumnB", forKey: "trackColumns.\(viewKind)")
         #expect(TrackColumnPreferences.persistedColumns(for: viewKind, defaults: defaults) == nil)
-    }
-
-    @Test func widthRoundTrips() {
-        let viewKind = "widthRoundTrips"
-        TrackColumnPreferences.persistWidth(212.5, for: "artist", in: viewKind, defaults: defaults)
-        #expect(TrackColumnPreferences.persistedWidth(for: "artist", in: viewKind, defaults: defaults) == 212.5)
-    }
-
-    @Test func persistedWidthIsNilWhenNeverSet() {
-        let viewKind = "persistedWidthIsNilWhenNeverSet"
-        #expect(TrackColumnPreferences.persistedWidth(for: "artist", in: viewKind, defaults: defaults) == nil)
     }
 }

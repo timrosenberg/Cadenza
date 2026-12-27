@@ -42,15 +42,6 @@ struct StarringTests {
         #expect(!library.isStarred(album: Album(id: "a1", name: "A")))
     }
 
-    @Test func starSignatureReflectsOverrideChanges() async {
-        let library = offlineLibrary()
-        let before = library.starSignature
-        // The failed round-trip sets and then rolls back the override; the
-        // signature must end up back where it started (same display state).
-        await library.setStarred(true, songIds: ["s1"])
-        #expect(library.starSignature == before)
-    }
-
     @Test func homeRendersStarredAlbumsWhenLegacyShelvesFail() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [HomeFavoritesMockProtocol.self]

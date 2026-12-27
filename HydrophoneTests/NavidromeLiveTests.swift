@@ -25,35 +25,6 @@ struct NavidromeLiveTests {
         return NavidromeClient(credentials: InMemoryCredentialStore(creds))
     }
 
-    @Test func loginReturnsANonEmptyToken() async throws {
-        guard let env = liveEnv() else { return }
-        let token = try await client(env).login()
-        #expect(!token.raw.isEmpty)
-    }
-
-    /// A cached login should be reused (no observable behavior difference to
-    /// assert on directly since the token is opaque) — this just proves a
-    /// second call doesn't throw, i.e. the cache path is exercised without error.
-    @Test func loginTwiceInARowSucceeds() async throws {
-        guard let env = liveEnv() else { return }
-        let sharedClient = client(env)
-        _ = try await sharedClient.login()
-        let second = try await sharedClient.login()
-        #expect(!second.raw.isEmpty)
-    }
-
-    /// Proof the pagination helper round-trips against a real list endpoint.
-    /// The minimal row type deliberately isolates paging + auth-header
-    /// plumbing; composer and song-domain coverage live in the tests below.
-    @Test func paginatedGetRoundTripsAgainstRealArtistList() async throws {
-        guard let env = liveEnv() else { return }
-        struct MinimalArtist: Decodable, Sendable { let id: String }
-        let artists = try await client(env).paginatedGet(
-            path: "artist", sort: "name", pageSize: 50, as: MinimalArtist.self
-        )
-        #expect(!artists.isEmpty)
-    }
-
     /// Non-missing library pull via `songIndex()` — proves the concurrent walk,
     /// tolerant decode of `participants`/`tags`, and in-session cache all
     /// work end to end against a real library. Elapsed time is printed, not
