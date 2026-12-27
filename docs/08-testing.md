@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 261 test cases; 270 executions including parameters)
+## Current suite (Swift Testing, 265 test cases; 281 executions including parameters)
 
 One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
 adding a test: it guards against data loss, a playback or sync failure, a leaked
@@ -108,6 +108,27 @@ the login token: reuse, credential changes, coalescing, invalidation, and late
 completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
+
+`FlacStreamingTests` streams a generated FLAC file through the real decoder in
+small chunks. It checks that decoding does not stop partway. It also checks that
+a seek in an untranscoded track starts on the exact frame, using a seek point
+inside a decoded buffer.
+
+`DecodeContinuityTests` streams generated audio through the real decoder in small
+chunks. AAC is checked for jumps between samples. WAV and AIFF are lossless, so
+every decoded sample must match the original, at full length and in buffers of
+about one second. The WAV and AIFF chunks end partway through audio frames.
+
+`PlayerQueueTests` checks when a play is counted (#181): at half of a short
+track, at 4 minutes of a long one, once per play, and never under 30 seconds. It
+turns play reporting on through the in-memory argument domain, so the saved
+`scrobbleEnabled` setting does not affect the result and is not changed. The
+report stream ends only when no report is still being sent, so a count of zero
+is final.
+
+`PlayQueueTests` covers saving and restoring the play queue. One test holds an
+older save open, skips to the next track, and checks that the newer save still
+lands last. It was observed failing with the wait between saves removed.
 
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server

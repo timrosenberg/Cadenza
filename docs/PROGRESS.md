@@ -115,6 +115,92 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   SwiftLint 0 violations. **Pending:** Tim's check by ear of track endings and
   gapless FLAC transitions.
 
+## Seeking in untranscoded tracks is now tested (#183, 2026-12-26) ✅
+
+- Seeking in an untranscoded track once restarted it from the beginning. The fix
+  drops decoded audio up to the seek point, and nothing tested it.
+- `FlacStreamingTests` now decodes the same FLAC file with and without a 1.25 s
+  skip. The skipped decode must be exactly 55,125 frames shorter, and every
+  sample must match the full decode from that frame on.
+- The seek point falls inside a decoded buffer: 4,437 frames into a buffer of
+  4,608. The test tone now rises steadily, so a wrong offset cannot match.
+- The test was seen to fail with the skip turned off (nothing was dropped), and
+  with the wrong end of that buffer kept (the first sample was wrong).
+- No app code changed.
+- **Found, not fixed (#189):** the last block of a FLAC file never decodes when it is
+  streamed. The loss was about 73 to 105 ms in the files tried, including ones
+  made with `flac` and `ffmpeg`. Apple's file reader returns every frame of the
+  same files. The new test compares two streamed decodes, so it does not cover
+  this.
+
+---
+
+## Issue #182: WAV and AIFF decoding is now tested (2026-12-26) ✅
+
+- WAV and AIFF tracks once crackled (`788626e`). No automatic test ran either
+  format through the app's own decoder.
+- `DecodeContinuityTests` now generates a three-second file in each format and
+  streams it through `ProgressiveAudioSource` in 1,021-byte chunks. That size
+  makes chunks end partway through audio frames.
+- Both formats are lossless, so the test compares every decoded sample with the
+  original. It also checks the full length, and that the audio arrives in buffers
+  of about one second.
+- The two older tests in the suite now share its file and streaming helpers. Their
+  checks are unchanged.
+- **Seen to fail:** four faults were put into the decoder, one at a time.
+  The new test failed each time.
+  - The original bug, PCM wrapped in a compressed buffer, stopped the test run with
+    the AVFoundation assertion named in `788626e`.
+  - The other original cause, many tiny buffers, gave 908 buffers against a limit
+    of 4.
+  - A zeroed frame in each batch gave a sample error of 0.5 against a limit of
+    0.001.
+  - One dropped frame per batch gave 131,392 frames, where 132,300 were expected.
+- Gate: unsigned build with no new compiler warnings and one existing warning in
+  `ArtworkCacheTests`; **260 tests / 270 executions, 0 failures/skips** in one run;
+  SwiftLint 0 violations; `git diff --check` clean. No live check applies: no app
+  code changed.
+
+## Issue #181: tests for when a play is counted (2026-12-26) ✅
+
+- `PlayerQueueTests` now checks the rule the app uses to record a play. No app
+  code changed.
+- **Short track:** a 100-second track counts at 50 seconds and does not count at
+  49.9.
+- **Long track:** a 10-minute track counts at 4 minutes and does not count at
+  239.9 seconds.
+- **Once per play:** three position updates past the threshold record one play.
+- **Minimum length:** a 29-second track played to its end is not counted. A
+  30-second track counts at 15 seconds.
+- The test turns play reporting on in memory only. The saved setting does not
+  affect the result and is not changed.
+- The test waits until no report is still being sent, with no timed delay. A
+  count of zero is therefore final.
+- **Seen to fail:** each rule was broken on its own, and the matching cases
+  failed. The four breaks were the 4-minute cap, the half-length rule, the
+  once-per-play flag, and the 30-second minimum.
+- Gate: unsigned build with no new compiler warnings and one existing warning in
+  `ArtworkCacheTests`; **260 tests / 275 executions, 0 failures/skips** in one
+  full run; SwiftLint 0 violations. No live check applies, because no app code
+  changed.
+
+## Issue #180: test that an older queue save cannot overwrite a newer one (2026-12-26) ✅
+
+- Skipping quickly used to let a slow, older queue save replace a newer one on
+  the server. The fix (`445451a`) makes each save wait for the one before it.
+  It had no test.
+- One test added to `PlayQueueTests`. It holds the first save open, skips to the
+  next track, gives the newer save room to land early, then releases the first.
+  The newer save must land last.
+- Shown to fail: with the wait between saves removed on purpose, the test failed
+  in 6 of 6 runs because the newer save landed first. Three of those runs allowed
+  20 scheduler turns for the early save. The test allows 200. The wait was then
+  restored.
+- No app code changed, so no live check applies.
+- Gate: build with no new compiler warnings (one existing warning in
+  `ArtworkCacheTests`); **260 tests / 269 executions, 0 failures/skips**;
+  SwiftLint 0 violations.
+
 ## Issue #178: playlist edits send the right songs and positions (2026-12-26) ✅
 
 - Two new tests in `PlaylistDetailViewTests` edit a playlist through its row menu
@@ -4543,6 +4629,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
 - 🚧 Issue #189 (2026-12-26): unsigned build zero compiler warnings; **261 tests
   / 270 executions, 0 failures/skips**; SwiftLint 0 violations. Not yet checked
   in the running app: Tim's check by ear is pending.
+- ✅ Issue #182 (2026-12-26): tests only. Unsigned build with no new compiler
+  warnings; **260 tests / 270 executions, 0 failures/skips**. SwiftLint and diff
+  checks clean.
 - ✅ Test audit (2026-12-26): no change in app behavior. Unsigned build zero
   compiler warnings; **259 tests / 268 executions, 0 failures/skips**, run as two
   parallel parts. SwiftLint and diff checks clean.

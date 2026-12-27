@@ -94,27 +94,34 @@ struct DecodeContinuityTests {
         return adts
     }
 
-    @Test func progressiveDecodeIsContinuous() async throws {
-        let sine = makeSine()
-        let adts = try encodeToADTS(sine)
-        #expect(adts.count > 1000) // sanity: we produced an AAC stream
+    /// Encode the sine to a real audio file via AVAudioFile and return its bytes.
+    private func encodeToFile(_ sine: AVAudioPCMBuffer, suffix: String, settings: [String: Any]) throws -> Data {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("hydrophone-test-\(UUID().uuidString).\(suffix)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        // Scoped so the AVAudioFile deinits (flushing its headers) before
+        // we read the bytes back — close() needs macOS 15, the target is 14.
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: settings)
+            try file.write(from: sine)
+        }
+        return try Data(contentsOf: url)
+    }
 
-        let canonical = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
-        let source = ProgressiveAudioSource(outputFormat: canonical)
-        source.open(fileTypeHint: kAudioFileAAC_ADTSType)
-
-        // Feed in small chunks so packetsProc fires many small batches — the
-        // exact per-batch behavior used during streaming playback.
-        let chunk = 2048
+    /// Stream `data` through the source in small chunks, so packetsProc fires
+    /// many small batches — the per-batch behavior used during playback.
+    private func stream(_ data: Data, through source: ProgressiveAudioSource, chunk: Int = 2048) {
         var off = 0
-        while off < adts.count {
-            let end = min(off + chunk, adts.count)
-            source.parse(adts.subdata(in: off..<end))
+        while off < data.count {
+            let end = min(off + chunk, data.count)
+            source.parse(data.subdata(in: off..<end))
             off = end
         }
         source.finish()
+    }
 
-        // Concatenate decoded PCM (channel 0) and record per-batch boundaries.
+    /// Concatenate decoded PCM (channel 0) and record where each buffer starts.
+    private func collect(_ source: ProgressiveAudioSource) async -> (samples: [Float], boundaries: [Int]) {
         var samples: [Float] = []
         var boundaries: [Int] = []
         for await box in source.buffers {
@@ -124,6 +131,19 @@ struct DecodeContinuityTests {
                 samples.append(contentsOf: UnsafeBufferPointer(start: channelData[0], count: Int(buf.frameLength)))
             }
         }
+        return (samples, boundaries)
+    }
+
+    @Test func progressiveDecodeIsContinuous() async throws {
+        let sine = makeSine()
+        let adts = try encodeToADTS(sine)
+        #expect(adts.count > 1000) // sanity: we produced an AAC stream
+
+        let canonical = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
+        let source = ProgressiveAudioSource(outputFormat: canonical)
+        source.open(fileTypeHint: kAudioFileAAC_ADTSType)
+        stream(adts, through: source)
+        let (samples, boundaries) = await collect(source)
 
         // We got a meaningful amount of decoded audio to analyse. (This synthetic
         // ADTS stream may not decode in full — AudioFileStream is finicky about
@@ -165,6 +185,37 @@ struct DecodeContinuityTests {
         #expect(maxBoundaryStep < expectedStep * 6)
     }
 
+    /// Regression (788626e): WAV and AIFF tracks crackled. PCM is lossless, so
+    /// every decoded sample must match the source, which rules out a gap, a click,
+    /// or a wrong byte order anywhere in the track.
+    @Test(arguments: ["wav", "aiff"])
+    func linearPCMDecodesExactly(suffix: String) async throws {
+        let sine = makeSine()
+        let file = try encodeToFile(sine, suffix: suffix, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: sampleRate,
+            AVNumberOfChannelsKey: 2,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: suffix == "aiff"
+        ])
+
+        let source = ProgressiveAudioSource(outputFormat: sine.format)
+        source.open(fileTypeHint: audioFileTypeHint(forSuffix: suffix))
+        // An odd size, so chunks end at every position inside a 4-byte frame.
+        stream(file, through: source, chunk: 1021)
+        let (samples, boundaries) = await collect(source)
+
+        #expect(source.failureMessage == nil)
+        #expect(samples.count == Int(sine.frameLength))
+        let expected = UnsafeBufferPointer(start: sine.floatChannelData![0], count: Int(sine.frameLength))
+        let maxError = zip(samples, expected).map { abs($0 - $1) }.max() ?? 1
+        #expect(maxError < 0.001) // 16-bit rounding is about 0.00003
+        // Hundreds of tiny buffers starved the audio thread, which also clicked.
+        // Three seconds of audio should arrive in buffers of about one second.
+        #expect(boundaries.count <= 4)
+    }
+
     /// AAC in an MP4 container needs the file's magic cookie, which
     /// `AVAudioConverter` can't receive — instead of decoding to garbage, the
     /// source must refuse with a user-facing message and produce no buffers.
@@ -172,34 +223,17 @@ struct DecodeContinuityTests {
         let sine = makeSine()
 
         // Encode a real .m4a (AAC in MP4) via AVAudioFile.
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("hydrophone-test-\(UUID().uuidString).m4a")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let settings: [String: Any] = [
+        let m4a = try encodeToFile(sine, suffix: "m4a", settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: sampleRate,
             AVNumberOfChannelsKey: 2
-        ]
-        // Scoped so the AVAudioFile deinits (flushing the moov atom) before
-        // we read the bytes back — close() needs macOS 15, the target is 14.
-        do {
-            let file = try AVAudioFile(forWriting: url, settings: settings)
-            try file.write(from: sine)
-        }
-        let m4a = try Data(contentsOf: url)
+        ])
         #expect(m4a.count > 1000)
 
         let canonical = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
         let source = ProgressiveAudioSource(outputFormat: canonical)
         source.open(fileTypeHint: kAudioFileM4AType)
-        let chunk = 2048
-        var off = 0
-        while off < m4a.count {
-            let end = min(off + chunk, m4a.count)
-            source.parse(m4a.subdata(in: off..<end))
-            off = end
-        }
-        source.finish()
+        stream(m4a, through: source)
 
         var decodedFrames = 0
         for await box in source.buffers { decodedFrames += Int(box.buffer.frameLength) }
