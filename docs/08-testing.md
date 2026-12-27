@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 265 test cases; 281 executions including parameters)
+## Current suite (Swift Testing, 270 test cases; 286 executions including parameters)
 
 One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
 adding a test: it guards against data loss, a playback or sync failure, a leaked
@@ -140,6 +140,13 @@ is final.
 `PlayQueueTests` covers saving and restoring the play queue. One test holds an
 older save open, skips to the next track, and checks that the newer save still
 lands last. It was observed failing with the wait between saves removed.
+
+`QueueEditingTests` covers edits to Up Next. It also covers dropping several
+songs that arrive out of order: into an empty Up Next, into the middle of a
+filled one, and onto a playlist. The tests call the functions the drop handlers
+call, and check the final queue or the song IDs in the playlist request. They do
+not perform a drag, so they would not notice a handler that stopped calling its
+function.
 
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server

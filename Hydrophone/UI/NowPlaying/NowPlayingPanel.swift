@@ -69,12 +69,7 @@ struct NowPlayingPanel: View {
                     .foregroundStyle(.secondary).font(.callout)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .dropDestination(for: DraggedTrack.self) { items, _ in
-                        // Multi-item drops arrive in no guaranteed order —
-                        // the source row index restores the on-screen order.
-                        let songs = items.sorted { $0.index < $1.index }.compactMap(\.song)
-                        guard !songs.isEmpty else { return false }
-                        player.enqueue(songs)
-                        return true
+                        player.enqueueDropped(items)
                     }
             } else {
                 // The ForEach holds only the upcoming slice (no conditional
@@ -113,36 +108,13 @@ struct NowPlayingPanel: View {
                     // insert at the drop position; internal reorders still go
                     // through .onMove.
                     .onInsert(of: [.json]) { position, providers in
-                        insertDropped(providers, at: base + position)
+                        Task { await player.insertDropped(providers, at: base + position) }
                     }
                 }
                 .listStyle(.plain)
                 .playPauseOnSpace()
                 .scrollContentBackground(.hidden)
             }
-        }
-    }
-
-    /// Decode `DraggedTrack` payloads from dropped item providers and insert
-    /// their songs at the given queue index. Provider order isn't guaranteed
-    /// for multi-item drags — the payloads' source row indices restore the
-    /// order the user grabbed.
-    private func insertDropped(_ providers: [NSItemProvider], at index: Int) {
-        Task {
-            var dropped: [DraggedTrack] = []
-            for provider in providers {
-                let data: Data? = await withCheckedContinuation { continuation in
-                    _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.json.identifier) { data, _ in
-                        continuation.resume(returning: data)
-                    }
-                }
-                if let data,
-                   let dragged = try? JSONDecoder().decode(DraggedTrack.self, from: data) {
-                    dropped.append(dragged)
-                }
-            }
-            let songs = dropped.sorted { $0.index < $1.index }.compactMap(\.song)
-            player.insertInQueue(songs, at: index)
         }
     }
 }

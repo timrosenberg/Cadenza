@@ -89,6 +89,28 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Issue #184: dropping several songs keeps their order, now tested (2026-12-26) ✅
+
+- Several songs dropped into Up Next or onto a playlist once arrived scrambled
+  (fixed 2026-07-18). The fix had no test.
+- The drop code sat inside the views, in three copies. It now lives in
+  `DraggedTrack.swift` as `enqueueDropped`, `insertDropped`, and `addDropped`. All
+  three share one ordering step. Behavior is meant to be identical.
+- Three new tests in `QueueEditingTests` deliver four songs out of order. They
+  check the queue after a drop into an empty Up Next, the queue after a drop into
+  the middle of a filled one, and the song IDs in the playlist request.
+- **Seen to fail:** all three tests failed with the sort removed, and again with
+  the sort reversed.
+- **Not covered:** the tests do not perform a drag. They would not notice a view
+  that stopped calling its function, or a track table that wrote the wrong row
+  numbers.
+- Gate: build with no new compiler warnings, and one existing warning in
+  `ArtworkCacheTests`; **268 tests / 284 executions, 0 failures/skips**;
+  SwiftLint 0 violations.
+- **Checked live by Tim:** dropping several songs into an empty Up Next, into the
+  middle of a filled one, and onto a playlist, and dragging one row within Up
+  Next. All passed.
+
 ## Saving the login in the Keychain is now tested (#179, 2026-12-26) ✅
 
 - Every other test uses an in-memory stand-in for the saved login. Nothing tested
