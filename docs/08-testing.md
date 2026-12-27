@@ -109,6 +109,11 @@ completions. The suites for each walk check only their own wiring.
 
 `EndpointGoldenTests` is the one place that pins request parameters.
 
+`DecodeContinuityTests` streams generated audio through the real decoder in small
+chunks. AAC is checked for jumps between samples. WAV and AIFF are lossless, so
+every decoded sample must match the original, at full length and in buffers of
+about one second. The WAV and AIFF chunks end partway through audio frames.
+
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
 holds the stubbed server at each stage of a cold sync, a warm sync, and a server
 scan. It checks the reported status at each stage, that it never blinks out
