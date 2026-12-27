@@ -30,8 +30,14 @@ protocol CredentialStore: Sendable {
 /// app's service identifier. The raw secret never leaves the Keychain except
 /// when building authenticated requests; the derived token is never persisted.
 final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
-    private let service = "app.hydrophone.credentials"
+    /// The default names the saved login. Changing it would make that login
+    /// appear lost. Tests supply a throwaway name instead.
+    let service: String
     private let account = "primary-server"
+
+    init(service: String = "app.hydrophone.credentials") {
+        self.service = service
+    }
 
     private struct Payload: Codable {
         var baseURL: URL
