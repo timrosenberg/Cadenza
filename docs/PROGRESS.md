@@ -87,6 +87,26 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
+## Seeking in untranscoded tracks is now tested (#183, 2026-12-26) ✅
+
+- Seeking in an untranscoded track once restarted it from the beginning. The fix
+  drops decoded audio up to the seek point, and nothing tested it.
+- `FlacStreamingTests` now decodes the same FLAC file with and without a 1.25 s
+  skip. The skipped decode must be exactly 55,125 frames shorter, and every
+  sample must match the full decode from that frame on.
+- The seek point falls inside a decoded buffer: 4,437 frames into a buffer of
+  4,608. The test tone now rises steadily, so a wrong offset cannot match.
+- The test was seen to fail with the skip turned off (nothing was dropped), and
+  with the wrong end of that buffer kept (the first sample was wrong).
+- No app code changed.
+- **Found, not fixed (#189):** the last block of a FLAC file never decodes when it is
+  streamed. The loss was about 73 to 105 ms in the files tried, including ones
+  made with `flac` and `ffmpeg`. Apple's file reader returns every frame of the
+  same files. The new test compares two streamed decodes, so it does not cover
+  this.
+
+---
+
 ## Issue #182: WAV and AIFF decoding is now tested (2026-12-26) ✅
 
 - WAV and AIFF tracks once crackled (`788626e`). No automatic test ran either
