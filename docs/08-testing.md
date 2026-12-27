@@ -93,7 +93,7 @@ audio hardware.
   the first load requests and stores the Navidrome roster, repeated loads are
   cached, and a library reset clears the roster and its loaded state.
 
-## Current suite (Swift Testing, 449 test cases; 474 executions including parameters)
+## Current suite (Swift Testing, 450 test cases; 475 executions including parameters)
 
 `AuthTests` · `RequestBuildingTests` · `DecodingTests` · `ConnectionTests` ·
 `ConnectionModelNativeFeaturesTests` · `PlaylistEndpointTests` ·
@@ -115,7 +115,7 @@ audio hardware.
 `SubsonicAllSongsTests` ·
 `TrackTableLargeLibraryTests` · `ColumnBrowserSelectionTests` · `ColumnBrowserLibraryTests` ·
 `NativeSongMappingTests` · `ComposerSongLiveTests` (opt-in) ·
-`SidebarSelectionTests` · `SidebarSyncStatusTests` · `ListScrollMemoryTests` ·
+`NowPlayingToolbarTests` · `SidebarSelectionTests` · `SidebarSyncStatusTests` · `ListScrollMemoryTests` ·
 `LiveDecodeTests` (opt-in) · `NavidromeLiveTests` (opt-in).
 
 `LibrarySyncStatusTests.swift` extends `ConnectionModelNativeFeaturesTests` and
@@ -124,6 +124,11 @@ scan. It checks the reported status at each stage, that it never blinks out
 between stages, and that failure, disconnect, and a replaced connection all
 leave it correct. `SidebarSyncStatusTests` renders the real sidebar with a
 scrolling playlist list and checks the line's position and the list's inset.
+
+`NowPlayingToolbarTests` renders the real toolbar items and checks that the LCD
+gets no system capsule and lines up with the transport controls. It finds the
+system's toolbar views by class name and runs only on macOS 27 or later. If a
+later macOS renames those views it fails, which is the cue to re-check the LCD.
 
 `TrackTableHeaderTests` renders the AppKit table and header, drives the same
 divider drag loop as a user, and verifies that widening one column preserves

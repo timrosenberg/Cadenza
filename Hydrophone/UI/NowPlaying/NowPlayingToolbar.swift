@@ -52,7 +52,25 @@ struct TransportControls: View {
 
 // MARK: - Now-playing display (centered)
 
-/// The centered "LCD" capsule: artwork, centered title with artist — album
+/// The LCD as a toolbar item without the system's glass capsule. macOS 27
+/// masks an item to that capsule, which cut the LCD's corners and artwork
+/// (#169). Without it the LCD keeps its own rounded-rectangle outline, a
+/// deliberate contrast with the capsule-shaped controls beside it.
+struct NowPlayingToolbarItem: ToolbarContent {
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
+    }
+
+    private var item: some ToolbarContent {
+        ToolbarItem(placement: .principal) { NowPlayingDisplay() }
+    }
+}
+
+/// The centered "LCD" panel: artwork, centered title with artist — album
 /// beneath, elapsed / total time trailing, and a thin accent progress bar along
 /// the bottom edge. Clicking it toggles the Now Playing panel (where the full
 /// scrubber lives).
@@ -66,11 +84,12 @@ struct NowPlayingDisplay: View {
     /// panel's: innerRadius = outerRadius − inset, so the two curves share a
     /// center and the gap between them stays optically even around the corner.
     private enum LCD {
-        static let height: CGFloat = 44
+        /// The height of the system-drawn capsules on either side.
+        static let height: CGFloat = 36
         static let cornerRadius: CGFloat = 10
-        static let artworkInset: CGFloat = 5
-        static var artworkSize: CGFloat { height - 2 * artworkInset }         // 34
-        static var artworkRadius: CGFloat { cornerRadius - artworkInset }     // 5
+        static let artworkInset: CGFloat = 4
+        static var artworkSize: CGFloat { height - 2 * artworkInset }         // 28
+        static var artworkRadius: CGFloat { cornerRadius - artworkInset }     // 6
     }
 
     var body: some View {

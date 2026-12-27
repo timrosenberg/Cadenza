@@ -102,12 +102,7 @@ struct RootView: View {
                 TransportControls()
                     .padding(.horizontal, 8)
             }
-            ToolbarItem(placement: .principal) {
-                // Keep everything inside this item's own bounds: macOS 27
-                // masks toolbar items to a glass capsule when compositing, so
-                // anything offset outside it silently disappears (#170).
-                NowPlayingDisplay()
-            }
+            NowPlayingToolbarItem()
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 14) {
                     VolumeControl()

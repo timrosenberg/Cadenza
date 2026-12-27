@@ -67,7 +67,8 @@ queue.
 > window is composited. Content drawn outside an item's own bounds (an
 > `.offset` overlay, for example) disappears on screen, while view frames,
 > `visibleRect`, and `cacheDisplay` snapshots all still report it as visible.
-> Only a real window capture shows the loss (#170).
+> Only a real window capture shows the loss (#170). An item can opt out with
+> `.sharedBackgroundVisibility(.hidden)`, as the LCD does (#169).
 
 ## Sidebar (`NavigationSplitView`) ✅
 
@@ -313,10 +314,14 @@ selections does not clear downstream selections.
 ## Now-playing toolbar ✅
 
 - Transport (prev / accent play circle / next) at the leading edge; a centered
-  "LCD" capsule with cached artwork (see `05`), centered title and
+  "LCD" panel with cached artwork (see `05`), centered title and
   artist — album, elapsed/total time, and a hairline accent progress bar along
   its bottom edge; volume + panel toggle trailing. Clicking the LCD (or the
   trailing toolbar button, or ⌘U) toggles the Now Playing panel.
+- The LCD is a rounded rectangle (10pt radius) that draws its own outline and
+  opts out of the system's glass capsule. It is 36pt tall, the same height as
+  the capsules on either side. The different shape is deliberate: it reads as a
+  display set between controls (#169).
 - The transport and volume/panel clusters each use 8pt horizontal content
   padding inside their system-drawn toolbar bubbles. This keeps the bubbles'
   internal whitespace visually balanced while preserving the previous 16pt
