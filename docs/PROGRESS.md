@@ -46,6 +46,7 @@ the whole sync; checked live by Tim) ·
 Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
 Issue #189 ✅ (streamed FLAC tracks decode to their full length; checked by ear
 by Tim) ·
+Issue #123 🚧 (`#` column in the column browser; live check by Tim pending) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -88,6 +89,22 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #123: track numbers in the column browser (2026-12-27) 🚧
+
+- The column browser's track table now starts with the `#` column. Clicking it
+  sorts by disc and track number, so one album can be shown in album order.
+- The speaker for the playing track now appears in the `#` cell, as on the album
+  page. The separate speaker column is gone from this table.
+- Title is still the default sort.
+- **Saved layouts:** the table remembers its columns once they are changed, and the
+  column menu does not offer `#`. An older saved layout would have hidden `#` for
+  good. It is now added in front of such a layout. If `#` has been dragged
+  elsewhere, it stays there.
+- A temporary test on a real table confirmed the older-layout case, the sort, a
+  dragged `#`, hidden Navidrome-only columns, and that tables without `#` are
+  unchanged. It was not kept, under the house rule on tests.
+- **Still to do:** Tim's check in the running app against a real server.
 
 ## Issue #174: artwork tests no longer fail on a busy Mac (2026-12-27) ✅
 
@@ -4733,6 +4750,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- 🚧 Issue #123 (2026-12-27): unsigned build zero compiler warnings; **272 tests
+  / 288 executions, 0 failures/skips**; SwiftLint and diff checks clean. Live
+  check by Tim pending.
 - ✅ Issue #189 (2026-12-26): unsigned build zero compiler warnings; **265 tests
   / 281 executions, 0 failures/skips**; SwiftLint 0 violations. Checked by ear by
   Tim.

@@ -164,7 +164,9 @@ rendered visibly washed out.
 - **Column picker**: right-click a column header for a checkable list of
   every column the view could show (all of `TrackColumn` except `.number`,
   which doubles as the now-playing indicator and stays a per-call-site
-  choice). Toggling shows/hides live; reordering (drag) and resizing (drag
+  choice: the album page and the column browser show it). A saved layout
+  without `.number` gets it back in front wherever the call site asks for it,
+  since the picker could not restore it. Toggling shows/hides live; reordering (drag) and resizing (drag
   the border) already work natively. Resizing changes only the dragged
   column: later columns move with the expanded table content, and horizontal
   scrolling exposes any overflow. Double-clicking a resizable divider fits
