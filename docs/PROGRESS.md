@@ -44,8 +44,8 @@ neighbors' height, with no system capsule; checked live by Tim) ·
 Issue #170 ✅ (sync status moved from the toolbar to the sidebar and extended to
 the whole sync; checked live by Tim) ·
 Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
-Issue #189 🚧 (streamed FLAC tracks decode to their full length; Tim's check by
-ear is pending) ·
+Issue #189 ✅ (streamed FLAC tracks decode to their full length; checked by ear
+by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -89,7 +89,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #189: streamed FLAC tracks play to the end (2026-12-26) 🚧
+## Issue #189: streamed FLAC tracks play to the end (2026-12-26) ✅
 
 - Every FLAC track played without transcoding lost its last block. That was about
   73 to 105 ms in the files measured for the issue.
@@ -111,9 +111,8 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - **Found, not fixed:** a 6-channel FLAC file decoded to no audio in the same
   check, before and after this change.
 - Gate: build with no new compiler warnings, and one existing warning in
-  `ArtworkCacheTests`; **261 tests / 270 executions, 0 failures/skips**;
-  SwiftLint 0 violations. **Pending:** Tim's check by ear of track endings and
-  gapless FLAC transitions.
+  `ArtworkCacheTests`; **265 tests / 281 executions, 0 failures/skips** after
+  merging `main`; SwiftLint 0 violations. Checked by ear by Tim.
 
 ## Seeking in untranscoded tracks is now tested (#183, 2026-12-26) ✅
 
@@ -4626,9 +4625,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- 🚧 Issue #189 (2026-12-26): unsigned build zero compiler warnings; **261 tests
-  / 270 executions, 0 failures/skips**; SwiftLint 0 violations. Not yet checked
-  in the running app: Tim's check by ear is pending.
+- ✅ Issue #189 (2026-12-26): unsigned build zero compiler warnings; **265 tests
+  / 281 executions, 0 failures/skips**; SwiftLint 0 violations. Checked by ear by
+  Tim.
 - ✅ Issue #182 (2026-12-26): tests only. Unsigned build with no new compiler
   warnings; **260 tests / 270 executions, 0 failures/skips**. SwiftLint and diff
   checks clean.
