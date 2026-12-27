@@ -96,8 +96,8 @@ audio hardware.
 ## Current suite (Swift Testing, 259 test cases; 268 executions including parameters)
 
 One suite per area, named after what it covers. `CLAUDE.md` sets the bar for
-adding a test: it guards against data loss, a playback or sync failure, or a bug
-that already happened. The 2026-12-26 audit applied that rule to the whole suite
+adding a test: it guards against data loss, a playback or sync failure, a leaked
+password or login, or a bug that already happened. The 2026-12-26 audit applied that rule to the whole suite
 (see `PROGRESS.md`). Extend an existing test before adding a new one.
 
 The opt-in suites are `LiveDecodeTests`, `NavidromeLiveTests` and

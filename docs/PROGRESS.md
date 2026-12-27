@@ -100,8 +100,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   (#54), and `NowPlayingToolbarTests` (#169), which looked up Apple's private
   view names. `SidebarSyncStatusTests` (#170) went too: it read view frames, and
   those looked correct while that bug was happening.
-- Kept although the rule does not name them: the random login salt, and the two
-  performer/conductor tests (#103), which live checks could never confirm.
+- The rule now also covers a leaked password or login, because that kind of
+  failure is invisible in use. The random login salt test stays for that reason.
+- Kept although the rule does not name them: the two performer/conductor tests
+  (#103), which live checks could never confirm.
 - `isAuthFailure` and `workMetadata(songId:)` now have no callers. They were left
   in place, because this change is limited to tests.
 - **Known gaps, not addressed here:** WAV/AIFF decoding through
