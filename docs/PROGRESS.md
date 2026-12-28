@@ -53,6 +53,8 @@ Issue #202 ✅ (saved library no longer rejected when playlists share a song;
 checked live by Tim) ·
 Issue #203 🚧 (saved library shows before the server answers, with automatic
 reconnect; awaiting Tim's check in the running app) ·
+Issue #204 ✅ (saved library reads in about 0.9 seconds, down from 4.6; checked
+live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -95,6 +97,27 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #204: the saved library opens in under a second (2026-12-28) ✅
+
+- Reading Tim's saved library (16,462 songs) took about 4.6 seconds. It now takes
+  about 0.9. Both are optimized builds on an M2 Max, three runs each.
+- **Converted once:** each song used to be converted again for its album and again
+  for its artist. Those now reuse the first result. This was about 1.9 seconds.
+- **Four at once:** songs are read in four slices side by side, which took that part
+  from 2.0 seconds to 1.0. Six slices were no faster.
+- The database format is unchanged, so no rebuild is needed.
+- **Evidence:** on a copy of Tim's library, the old and new code returned identical
+  values for every song, album, artist, genre, playlist and favorite.
+- A save can't land in the middle of a read, and a read that comes up short is
+  rejected.
+- No test was added. The existing store tests cover reading, including one with
+  14,000 songs.
+- Gate: build with zero compiler warnings; **273 tests, 0 failures/skips**;
+  SwiftLint 0 violations.
+- Tim ran the branch's build on 2026-12-28 and found it faster. In that launch the
+  saved library was ready 1.7 seconds after the app started, without compiler
+  optimization. The full update behind it still took about 79 seconds.
 
 ## Issue #203: the saved library shows before the server answers (2026-12-28) 🚧
 

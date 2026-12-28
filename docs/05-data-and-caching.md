@@ -73,6 +73,13 @@ metadata readiness changes, including launch directly into a saved playlist.
 Ordinary playlist listing generations are separate from mutation revisions so
 background listing cannot retire an otherwise valid detail request.
 
+`LibraryMetadataReader` converts every song and album once. Albums, artists and
+playlists then list those same values by ID. Songs are read in four slices at
+once, each with its own `ModelContext`. The store actor blocks until all four
+finish, so no write can land between them, and a count that doesn't add up
+rejects the read. For 16,462 songs this takes about 0.9 seconds, down from 4.6
+(#204).
+
 Playlists rebuild their track lists from the saved song IDs, looked up among all
 saved songs. The stored playlist-to-song link has no inverse, so SwiftData keeps
 it as one column on the song row and each song can link to only one playlist.

@@ -27,12 +27,12 @@ extension MetadataSchemaV1 {
             self.albums = albums
         }
 
-        func value() throws -> Artist {
+        func value(albums: [String: Album]) throws -> Artist {
             var result = Artist(id: id, name: name)
             result.coverArt = coverArt
             result.albumCount = albumCount
             result.starred = starred
-            result.album = try MetadataMapping.ordered(albums.map { try $0.value() }, ids: albumIDs)
+            result.album = try MetadataMapping.resolve(albumIDs, in: albums)
             return result
         }
     }
