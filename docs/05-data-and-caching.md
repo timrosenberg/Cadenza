@@ -384,7 +384,8 @@ the Songs tab's own join) were confirmed — via temporary timing
 instrumentation, since removed — to correctly coalesce onto the one walk
 rather than each starting their own; a follow-up (pre-warming, or #128's
 persistent cache) remains the legitimate way to actually shorten that cost,
-same conclusion #124 already reached.
+same conclusion #124 already reached. (Superseded by #209: larger pages in a
+cheaper order brought the walk from about 58 seconds to 6 for 16,462 songs.)
 
 ### 140.2 — One generic cache primitive, adopted broadly but not everywhere
 

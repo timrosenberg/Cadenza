@@ -19,11 +19,10 @@ actor NavidromeClient {
     /// rotated password) — `CredentialScopedCache` enforces that by key.
     private let tokenCache = CredentialScopedCache<NavidromeToken>()
 
-    /// Bounds concurrent page fetches during `paginatedGet`. Same limit as
-    /// `ArtworkCache`'s fetch limiter (`Services/AsyncLimiter.swift`) — 6-way
-    /// concurrency is what was measured against a real 14,794-track library
-    /// (14.2s sequential vs 5.3s at 6-way; see #8/#22).
-    private static let pageLimiter = AsyncLimiter(limit: 6)
+    /// Bounds concurrent page fetches during `paginatedGet`. Six at once was no
+    /// faster than three against a real 16,462-track library; each request just
+    /// waited longer, closer to its timeout (#209).
+    private static let pageLimiter = AsyncLimiter(limit: 3)
 
     init(credentials: CredentialStore, session: URLSession = .shared) {
         self.credentials = credentials

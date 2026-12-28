@@ -83,12 +83,12 @@ extension NavidromeClientNetworkTests {
             let attempt = await requests.record(request)
             let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []
             let start = query.first { $0.name == "_start" }.flatMap { $0.value }.flatMap(Int.init) ?? 0
-            if start == 500, attempt == 1 {
+            if start == 4000, attempt == 1 {
                 return .init(status: 401, headers: [:], body: Data())
             }
-            let rows = (start..<min(start + 500, 1001)).map { #"{"id":"s\#($0)"}"# }
+            let rows = (start..<min(start + 4000, 8001)).map { #"{"id":"s\#($0 + 10_000)"}"# }
             return .init(
-                status: 200, headers: ["Content-Type": "application/json", "X-Total-Count": "1001"],
+                status: 200, headers: ["Content-Type": "application/json", "X-Total-Count": "8001"],
                 body: Data("[\(rows.joined(separator: ","))]".utf8)
             )
         }
@@ -96,9 +96,9 @@ extension NavidromeClientNetworkTests {
 
         let index = try await songIndex(navidrome: client).songIndex()
 
-        #expect(index.count == 1001)
-        #expect(index.first?.id == "s0")
-        #expect(index.last?.id == "s1000")
+        #expect(index.count == 8001)
+        #expect(index.first?.id == "s10000")
+        #expect(index.last?.id == "s18000")
         let urls = await requests.urls
         #expect(urls.count == 4)
         for url in urls {
@@ -112,7 +112,34 @@ extension NavidromeClientNetworkTests {
             let end = query.first { $0.name == "_end" }?.value ?? ""
             return "\(start):\(end)"
         }
-        #expect(ranges.sorted() == ["0:500", "1000:1500", "500:1000", "500:1000"])
+        #expect(ranges.sorted() == ["0:4000", "4000:8000", "4000:8000", "8000:12000"])
+    }
+
+    /// A song missing from the index loses its saved work and movement, so the
+    /// fast walk may only be trusted when it is whole.
+    @Test(arguments: ["repeats a song", "times out"])
+    func unusableFastWalkFallsBackToTheCompleteOne(problem: String) async throws {
+        await NavidromeMockProtocol.reset()
+        await NavidromeMockProtocol.setHandler { request in
+            if request.url?.path.hasSuffix("/auth/login") == true {
+                return Self.makeHandler(jwtExpiresIn: 3600)(request)
+            }
+            let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []
+            func value(_ name: String) -> String { query.first { $0.name == name }?.value ?? "" }
+            let start = Int(value("_start")) ?? 0, end = Int(value("_end")) ?? 0
+            let fast = value("_sort") != "id"
+            if fast, problem == "times out" { return .init(status: 504, headers: [:], body: Data()) }
+            var ids = Array(start..<min(end, 4100))
+            // The second page opens with the first page's last song.
+            if fast, start > 0 { ids[0] = start - 1 }
+            return .init(
+                status: 200, headers: ["Content-Type": "application/json", "X-Total-Count": "4100"],
+                body: Data("[\(ids.map { #"{"id":"s\#($0)"}"# }.joined(separator: ","))]".utf8)
+            )
+        }
+        let client = NavidromeClient(credentials: InMemoryCredentialStore(creds()), session: makeSession())
+        let index = try await songIndex(navidrome: client).songIndex()
+        #expect(Set(index.map(\.id)) == Set((0..<4100).map { "s\($0)" }))
     }
 
     /// Polls the mock's request log until `host` has been asked for `pathSuffix`.

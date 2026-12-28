@@ -51,13 +51,13 @@ struct LibraryModelComposerSongsTests {
             guard request.url?.path.hasSuffix("/api/song") == true else { return handler(request) }
             let start = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "_start" }?.value.flatMap(Int.init) ?? 0
-            let rows = (start..<min(start + 500, 600)).map { index in
+            let rows = (start..<min(start + 4000, 4100)).map { index in
                 """
                 {"id":"large-\(index)","title":"Track \(index)","duration":123.9,
                  "participants":{"composer":[{"id":"large-composer","name":"Composer"}]}}
                 """
             }
-            return .init(status: 200, headers: ["X-Total-Count": "600"],
+            return .init(status: 200, headers: ["X-Total-Count": "4100"],
                          body: Data("[\(rows.joined(separator: ","))]".utf8))
         }
         let library = makeLibrary()
@@ -65,9 +65,9 @@ struct LibraryModelComposerSongsTests {
         let first = await library.songs(forComposer: "large-composer")
         let cached = await library.songs(forComposer: "large-composer")
 
-        #expect(first.count == 600)
+        #expect(first.count == 4100)
         #expect(first.first?.id == "large-0")
-        #expect(first.last?.id == "large-599")
+        #expect(first.last?.id == "large-4099")
         #expect(first.first?.duration == 123)
         #expect(cached == first)
         #expect(await ComposerSongsMockProtocol.count(pathSuffix: "/api/song") == 2)
