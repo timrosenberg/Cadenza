@@ -55,8 +55,8 @@ Issue #203 🚧 (saved library shows before the server answers, with automatic
 reconnect; awaiting Tim's check in the running app) ·
 Issue #204 ✅ (saved library reads in about 0.9 seconds, down from 4.6; checked
 live by Tim) ·
-Issue #209 🚧 (part 1, faster full updates, awaiting Tim's check in the running
-app; part 2, updating only what changed, not started) ·
+Issue #209 🚧 (part 1, faster full updates, checked live by Tim; part 2,
+updating only what changed, not started) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -100,7 +100,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #209, part 1: full library updates are about six times faster (2026-12-28) 🚧
+## Issue #209, part 1: full library updates are about six times faster (2026-12-28) ✅
 
 - Downloading every song's details from Tim's server took about 60 seconds of each
   launch. The same code path now takes 9.6 seconds for 16,462 songs.
@@ -119,7 +119,11 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   used to start in order of internal ID, which looked random.
 - Part 2, updating only what changed, is still to do.
 - Gate: build with zero compiler warnings; **274 tests, 0 failures/skips**;
-  SwiftLint 0 violations. The check in the running app is waiting on Tim.
+  SwiftLint 0 violations.
+- Tim ran the branch's build on 2026-12-28 and timed the update at about 26 seconds,
+  down from about 79. The system log shows downloads done 13 seconds after launch.
+  Most of the rest was saving the results on the Mac, in a build without compiler
+  optimization.
 
 ## Issue #204: the saved library opens in under a second (2026-12-28) ✅
 
