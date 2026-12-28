@@ -56,13 +56,15 @@ actor LibraryMetadataStore: MetadataPersistence {
         do {
             let batch = try LibraryMetadataStoreBatch(context: context)
             let songs = try batch.songs.values.sorted { $0.id < $1.id }.map { try $0.value() }
+            let songsByID = Dictionary(uniqueKeysWithValues: songs.map { ($0.id, $0) })
             let albums = try batch.albums.values.sorted { $0.id < $1.id }.map { try $0.value() }
             let states = try context.fetch(FetchDescriptor<LibrarySyncState>())
             return LibraryMetadataSnapshot(
                 artists: try batch.artists.values.sorted { $0.id < $1.id }.map { try $0.value() },
                 albums: albums, songs: songs,
                 genres: batch.genres.values.sorted { $0.name < $1.name }.map { $0.value() },
-                playlists: try batch.playlists.values.sorted { $0.id < $1.id }.map { try $0.value() },
+                playlists: try batch.playlists.values.sorted { $0.id < $1.id }
+                    .map { try $0.value(songs: songsByID) },
                 favorites: states.contains { $0.collection == "favorites" }
                     ? MetadataFavorites(songs: songs.filter { $0.starred != nil },
                                         albums: albums.filter { $0.starred != nil }) : nil,

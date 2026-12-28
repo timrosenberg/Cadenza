@@ -23,7 +23,7 @@ struct MetadataStoreSchemaTests {
             #expect(try artist.value().album == (artist.id == "empty" ? [] : nil))
         }
         for playlist in try reader.fetch(FetchDescriptor<CachedPlaylist>()) {
-            #expect(try playlist.value().entry == (playlist.id == "empty" ? [] : nil))
+            #expect(try playlist.value(songs: [:]).entry == (playlist.id == "empty" ? [] : nil))
         }
     }
 }

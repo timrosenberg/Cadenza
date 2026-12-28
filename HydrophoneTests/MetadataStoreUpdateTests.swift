@@ -29,15 +29,17 @@ struct MetadataStoreUpdateTests {
         context.delete(album)
         try context.save()
         let reader = ModelContext(container)
-        #expect(try reader.fetch(FetchDescriptor<CachedPlaylist>()).first?.value() == MetadataStoreFixtures.playlist)
+        let songs = try reader.fetch(FetchDescriptor<CachedSong>()).map { try $0.value() }
+        let songsByID = Dictionary(uniqueKeysWithValues: songs.map { ($0.id, $0) })
+        #expect(try reader.fetch(FetchDescriptor<CachedPlaylist>()).first?.value(songs: songsByID)
+            == MetadataStoreFixtures.playlist)
     }
 
     @Test func incompleteRelationshipRejectsSeedInsteadOfSilentlyLosingRows() throws {
         let container = try MetadataStoreFixtures.container()
         let context = ModelContext(container)
         let playlist = try MetadataRecords.upsert(MetadataStoreFixtures.playlist, in: context)
-        playlist.entries = []
-        #expect(throws: MetadataMapping.MappingError.self) { try playlist.value() }
+        #expect(throws: MetadataMapping.MappingError.self) { try playlist.value(songs: [:]) }
     }
 
     @Test func corruptNestedMetadataRejectsSeedInsteadOfErasingCredits() throws {
