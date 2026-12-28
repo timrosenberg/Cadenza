@@ -76,6 +76,7 @@ struct NowPlayingToolbarItem: ToolbarContent {
 /// scrubber lives).
 struct NowPlayingDisplay: View {
     @Environment(PlayerModel.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("showUpNext") private var showUpNext = false
     @State private var hovering = false
 
@@ -90,6 +91,10 @@ struct NowPlayingDisplay: View {
         static let artworkInset: CGFloat = 4
         static var artworkSize: CGFloat { height - 2 * artworkInset }         // 28
         static var artworkRadius: CGFloat { cornerRadius - artworkInset }     // 6
+        /// The artist line and times. Brighter than `.secondary`, which is hard
+        /// to read at this size on the panel's fill, and still a step below
+        /// the title.
+        static let detailStyle = Color.primary.opacity(0.85)
     }
 
     var body: some View {
@@ -99,19 +104,21 @@ struct NowPlayingDisplay: View {
                         size: LCD.artworkSize, cornerRadius: LCD.artworkRadius)
                 .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
 
-            VStack(spacing: 1) {
+            // No spacing: the two lines only just fit above the progress bar.
+            VStack(spacing: 0) {
                 Text(player.currentTrack?.title ?? "Not Playing")
-                    .font(.caption).fontWeight(.semibold).lineLimit(1)
+                    .font(.callout).fontWeight(.semibold).lineLimit(1)
                 Text(subtitle)
-                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.subheadline).fontWeight(.medium)
+                    .foregroundStyle(LCD.detailStyle).lineLimit(1)
             }
             .frame(maxWidth: .infinity)
 
             if player.currentTrack != nil {
                 Text("\(formatTime(player.position)) / \(formatTime(player.duration))")
-                    .font(.system(size: 9.5, design: .monospaced))
+                    .font(.subheadline).fontWeight(.medium)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(LCD.detailStyle)
                     .layoutPriority(1)
             }
         }
@@ -126,7 +133,8 @@ struct NowPlayingDisplay: View {
         // itself) into the overflow menu once the inspector is open.
         // monospaced-digit times keep it from reflowing.
         .frame(minWidth: 260, idealWidth: 400, maxWidth: 560)
-        // Recessed "LCD screen" look: a dark translucent fill with a soft inner
+        // Recessed "LCD screen" look: a translucent black fill (much fainter in
+        // light mode, where the text on it is dark) with a soft inner
         // shadow from the top and a hairline highlight along the edge — the
         // subtle depth (matching the design's inset box-shadows) that makes the
         // capsule read as a little inset display rather than a flat chip.
@@ -136,8 +144,8 @@ struct NowPlayingDisplay: View {
         .background {
             ZStack(alignment: .bottomLeading) {
                 RoundedRectangle(cornerRadius: LCD.cornerRadius)
-                    .fill(Color.black.opacity(0.30)
-                        .shadow(.inner(color: .black.opacity(0.45), radius: 2.5, y: 1)))
+                    .fill(Color.black.opacity(isDark ? 0.30 : 0.07)
+                        .shadow(.inner(color: .black.opacity(isDark ? 0.45 : 0.22), radius: 2.5, y: 1)))
                 // Playback progress as a hairline along the LCD's bottom edge.
                 GeometryReader { geo in
                     Rectangle()
@@ -150,7 +158,7 @@ struct NowPlayingDisplay: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: LCD.cornerRadius)
-                .strokeBorder(.white.opacity(hovering ? 0.22 : 0.10), lineWidth: 0.5)
+                .strokeBorder((isDark ? Color.white : .black).opacity(hovering ? 0.22 : 0.10), lineWidth: 0.5)
         }
         .contentShape(RoundedRectangle(cornerRadius: LCD.cornerRadius))
         .onTapGesture {
@@ -171,6 +179,8 @@ struct NowPlayingDisplay: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Now Playing")
     }
+
+    private var isDark: Bool { colorScheme == .dark }
 
     private var subtitle: String {
         guard let track = player.currentTrack else { return "—" }
