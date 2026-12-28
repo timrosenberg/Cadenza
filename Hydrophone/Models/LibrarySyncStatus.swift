@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the sidebar's sync status line reports. `nil` anywhere in this file
-/// means nothing is running and the line is not shown (#170).
+/// means there is nothing to report and the line is not shown (#170).
 enum LibrarySyncStatus: Equatable {
     case connecting
     case scanningServer
@@ -11,6 +11,8 @@ enum LibrarySyncStatus: Equatable {
     /// count: the saved total is complete from the start, so it would read as
     /// finished progress.
     case updating
+    /// Not running: the server can't be used, and why (#203).
+    case problem(ConnectionModel.ServerProblem)
 
     var text: String {
         switch self {
@@ -19,6 +21,8 @@ enum LibrarySyncStatus: Equatable {
         case .loadingSongs(0): "Loading songs…"
         case let .loadingSongs(count): "\(count.formatted()) songs loaded"
         case .updating: "Updating library…"
+        case .problem(.unavailable): "Can’t connect to the server"
+        case .problem(.loginRejected): "The server rejected your login. Check it in Settings."
         }
     }
 
@@ -27,10 +31,14 @@ enum LibrarySyncStatus: Equatable {
     /// handoff, so the line never blinks out between them.
     @MainActor
     static func current(connection: ConnectionModel, library: LibraryModel) -> LibrarySyncStatus? {
+        if let problem = connection.serverProblem { return .problem(problem) }
         if connection.syncPhase == .scanning { return .scanningServer }
         if let status = library.syncStatus { return status }
         switch connection.syncPhase {
-        case .connecting: return library.seededSongs ? .updating : .connecting
+        case .connecting:
+            // Saved rows are up before the server answers, so they alone don't
+            // mean an update is running.
+            return library.metadataReadiness == .ready && library.seededSongs ? .updating : .connecting
         case .reloadingAfterScan: return .updating
         case .scanning, nil: return nil
         }

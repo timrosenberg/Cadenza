@@ -166,7 +166,7 @@ struct RootView: View {
         // `.task`: the detail root view didn't reliably run its `.task` on
         // initial launch, which left the first screen blank.
         .task(id: LibraryViewLoadID(selection: selectionRaw, generation: library.librarySessionGeneration,
-                                    ready: library.metadataReadiness == .ready)) {
+                                    readiness: library.metadataReadiness)) {
             await load(selection)
         }
     }
@@ -248,11 +248,12 @@ struct RootView: View {
     }
 }
 
-/// Restart the selected section after connection seeding or a manual rescan.
+/// Restart the selected section when saved rows arrive, when the server accepts
+/// the login, or after a manual rescan.
 /// Its launch-time task may have been retired while the connection was verified.
 struct LibraryViewLoadID: Equatable {
     let selection: String
     let generation: Int
-    let ready: Bool
+    let readiness: LibraryModel.MetadataReadiness
     var revision = 0
 }

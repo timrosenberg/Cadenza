@@ -1,12 +1,19 @@
 import Foundation
 
 extension LibraryModel {
-    enum MetadataReadiness { case waiting, ready, disconnected }
+    enum MetadataReadiness {
+        /// Nothing to show yet; loads wait.
+        case waiting
+        /// The saved library is showing but the server hasn't accepted the
+        /// login yet; loads do nothing (#203).
+        case unverified
+        case ready, disconnected
+    }
 
     func metadataAllowsLoading() async -> Bool {
         switch metadataReadiness {
         case .ready: return true
-        case .disconnected: return false
+        case .unverified, .disconnected: return false
         case .waiting: return await withCheckedContinuation { metadataWaiters.append($0) }
         }
     }
@@ -20,6 +27,8 @@ extension LibraryModel {
         metadataWriteTask?.cancel()
         metadataWriteTask = nil
         metadataSession = nil
+        savedLibraryCredentials = nil
+        savedLibraryTask = nil
         metadataReadiness = metadata == nil ? .ready : .disconnected
         seededSongs = false
         seededAlbums = false
@@ -35,9 +44,20 @@ extension LibraryModel {
         for waiter in waiters { waiter.resume(returning: ready) }
     }
 
+    /// Called once the server has accepted `credentials`.
     func prepareMetadata(using credentials: ServerCredentials) async {
-        guard let metadata else { return }
-        let generation = librarySessionGeneration
+        if metadataReadiness == .unverified, savedLibraryCredentials == credentials {
+            metadataReadiness = .ready
+            return
+        }
+        await openMetadata(using: credentials, readiness: .ready, generation: librarySessionGeneration)
+    }
+
+    /// `generation` is captured by the caller: a read whose session was retired
+    /// before it started must not open the store over its successor's.
+    func openMetadata(using credentials: ServerCredentials, readiness: MetadataReadiness,
+                      generation: Int) async {
+        guard let metadata, generation == librarySessionGeneration else { return }
         metadataReadiness = .waiting
         let session = await metadata.open(for: credentials)
         guard generation == librarySessionGeneration else { return }
@@ -65,8 +85,10 @@ extension LibraryModel {
             }
         }
         guard generation == librarySessionGeneration else { return }
-        metadataReadiness = .ready
-        resumeMetadataWaiters(true)
+        metadataReadiness = readiness
+        // Loads that waited through an unverified seed are dropped: connecting
+        // starts them all again.
+        resumeMetadataWaiters(readiness == .ready)
     }
 
     func persistMetadata(_ change: MetadataWrite, generation: Int) {

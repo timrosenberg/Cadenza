@@ -51,6 +51,8 @@ Now-playing display readability ✅ (larger, brighter text and a paler light-mod
 panel; approved by Tim) ·
 Issue #202 ✅ (saved library no longer rejected when playlists share a song;
 checked live by Tim) ·
+Issue #203 🚧 (saved library shows before the server answers, with automatic
+reconnect; awaiting Tim's check in the running app) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -93,6 +95,33 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #203: the saved library shows before the server answers (2026-12-28) 🚧
+
+- The app used to wait for the server before showing anything. On 2026-12-27 the
+  server didn't answer for 30 seconds, and the window stayed empty until the app
+  connected about 18 minutes later.
+- The saved library now opens at launch while the server is still being asked. When
+  the server accepts the login, live data replaces the rows without clearing them.
+- **Server can't be used:** the library stays, and the sidebar says so with a **Try
+  Again** button. The app also checks by itself after 5 seconds, then less often, up
+  to once a minute, and reconnects when it can.
+- **Login refused:** the library is hidden and the sidebar points to Settings.
+- **Play** is unchanged. It tries straight away.
+- Albums, artists, genres and playlists open from saved data. Home's server shelves
+  and Composers still wait for the server.
+- **Playlist edits are off while the saved copy is showing.** Edits go by position or
+  replace the whole playlist, so an old copy could remove the wrong song or undo
+  newer changes. Album sort and filter also wait, because the server does that work.
+- Tim chose the retry, login and Play behavior.
+- Three tests cover this: staying up and reconnecting, hiding on a refused login, and
+  no edits from a saved copy. Each was seen to fail with its behavior broken. They
+  replace two tests of the old launch order.
+- **Not changed:** the last session's queue is fetched once at launch. If the server
+  is down then, the queue doesn't come back after a reconnect.
+- Reading the saved library still takes about 4.7 seconds (#204).
+- Gate: build with zero compiler warnings; **273 tests, 0 failures/skips**;
+  SwiftLint 0 violations. The check in the running app is waiting on Tim.
 
 ## Issue #202: the saved library survives playlists that share a song (2026-12-28) ✅
 

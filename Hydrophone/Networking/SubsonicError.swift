@@ -25,6 +25,16 @@ enum SubsonicError: Error, Sendable, Equatable {
         return .transport(error.localizedDescription)
     }
 
+    /// The server answered and refused the login, as opposed to being
+    /// unreachable or broken. 40-44 and 50 are the API's authentication codes.
+    var isLoginRejection: Bool {
+        switch self {
+        case let .http(status): status == 401 || status == 403
+        case let .api(code, _): (40...44).contains(code) || code == 50
+        case .notConfigured, .invalidURL, .transport, .decoding: false
+        }
+    }
+
     var userMessage: String {
         switch self {
         case .notConfigured: return "No server is configured. Open Settings to connect."

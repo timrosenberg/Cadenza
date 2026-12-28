@@ -9,6 +9,10 @@ struct ColumnBrowserView: View {
     @State private var genrePresentation = SongPresentation([])
     @State private var isLoading = false
     @State private var genreLoadGeneration = 0
+    /// What `genrePresentation` holds, so rows stay up while the same genre
+    /// moves from saved to live.
+    @State private var presentedGenre: String?
+    @State private var presentedSession: Int?
 
     // Pane selections persist across launches ("" = nothing selected). The
     // cascade (genre resets artist+album+composer, artist resets
@@ -109,11 +113,14 @@ struct ColumnBrowserView: View {
             }
         }
         .task(id: LibraryViewLoadID(selection: storedGenre, generation: library.librarySessionGeneration,
-                                    ready: library.metadataReadiness == .ready)) {
+                                    readiness: library.metadataReadiness)) {
             guard !Task.isCancelled else { return }
             let genre = selectedGenre
             let session = library.librarySessionGeneration
-            genrePresentation = SongPresentation([])
+            if presentedGenre != genre || presentedSession != session {
+                genrePresentation = SongPresentation([])
+                presentedGenre = nil
+            }
             genreLoadGeneration += 1
             await library.loadSongsIfNeeded()
             guard !Task.isCancelled, session == library.librarySessionGeneration else { return }
@@ -137,13 +144,15 @@ struct ColumnBrowserView: View {
         let generation = genreLoadGeneration
         let session = library.librarySessionGeneration
         guard let genre else { isLoading = false; return }
-        isLoading = true
+        isLoading = presentedGenre != genre
         let fetched = await library.songs(forGenre: genre)
         // A canceled or retired request cannot publish into a newer selection
         // or account, including an A -> B -> A genre round trip.
         guard generation == genreLoadGeneration, storedGenre == genre,
               session == library.librarySessionGeneration, !Task.isCancelled else { return }
         genrePresentation = SongPresentation(fetched)
+        presentedGenre = genre
+        presentedSession = session
         isLoading = false
     }
 

@@ -8,6 +8,10 @@ struct PlaylistDetailView: View {
     let playlistID: String
     @Environment(LibraryModel.self) private var library
     @State private var playlist: Playlist?
+    /// The rows are the saved copy, which may be out of date. Edits address
+    /// songs by position or replace the whole playlist, so sending one from
+    /// here could remove the wrong song or undo newer changes (#203).
+    @State private var showsSavedCopy = false
     @State private var loadGeneration = 0
     @State private var loadedSession: Int?
     @State private var renameText = ""
@@ -27,6 +31,7 @@ struct PlaylistDetailView: View {
                         sortAutosaveKey: "playlist",
                         onRemoveFromPlaylist: { offsets in remove(offsets) },
                         onMovePlaylist: { offsets, destination in move(offsets, to: destination) },
+                        playlistIsEditable: !showsSavedCopy,
                         columnsCustomizable: true
                     )
                 }
@@ -36,10 +41,9 @@ struct PlaylistDetailView: View {
         }
         .navigationTitle(playlist?.name ?? "Playlist")
         .task(id: LibraryViewLoadID(selection: playlistID, generation: library.librarySessionGeneration,
-                                    ready: library.metadataReadiness == .ready,
+                                    readiness: library.metadataReadiness,
                                     revision: library.playlistReloadRevisions[playlistID, default: 0])) {
-            if playlist?.id != playlistID || loadedSession != library.librarySessionGeneration
-                || library.metadataReadiness != .ready { playlist = nil }
+            if playlist?.id != playlistID || loadedSession != library.librarySessionGeneration { playlist = nil }
             loadedSession = library.librarySessionGeneration
             await reload()
         }
@@ -96,13 +100,20 @@ struct PlaylistDetailView: View {
     private func reload() async {
         loadGeneration += 1
         let generation = loadGeneration
+        if let saved = library.savedPlaylist(id: playlistID) {
+            playlist = saved
+            showsSavedCopy = true
+            return
+        }
         guard let loaded = await library.playlist(id: playlistID) else {
             guard generation == loadGeneration, !Task.isCancelled else { return }
-            playlist = nil
+            // A failed first fetch leaves the saved copy up, still read-only.
+            if !showsSavedCopy || playlist?.id != playlistID { playlist = nil }
             return
         }
         guard generation == loadGeneration, !Task.isCancelled else { return }
         playlist = loaded
+        showsSavedCopy = false
         let enriched = await library.joinWorkInfo(intoPlaylist: loaded)
         guard generation == loadGeneration, !Task.isCancelled else { return }
         playlist = enriched

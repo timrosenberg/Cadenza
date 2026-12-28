@@ -138,6 +138,9 @@ final class AppModel {
         self.library = library
         self.player = player
         connection.setLibraryInvalidationHandler { [weak library] in await library?.reset() }
+        connection.setSavedLibraryHandler { [weak library] credentials in
+            await library?.showSavedLibrary(using: credentials) ?? false
+        }
         connection.setLibraryConnectionHandler { [weak library] credentials in
             await library?.prepareMetadata(using: credentials)
         }
