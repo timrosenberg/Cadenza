@@ -49,6 +49,8 @@ by Tim) ·
 Issue #123 ✅ (`#` column in the column browser; checked live by Tim) ·
 Now-playing display readability ✅ (larger, brighter text and a paler light-mode
 panel; approved by Tim) ·
+Issue #202 🚧 (saved library no longer rejected when playlists share a song;
+awaiting Tim's check in the running app) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -91,6 +93,23 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #202: the saved library survives playlists that share a song (2026-12-28) 🚧
+
+- If any song was in two playlists, the app threw away the whole saved library at
+  launch and loaded everything from the server.
+- **Cause:** the database can link each song to only one playlist. The other
+  playlist was then missing a song, and the app treated the saved library as damaged.
+- **Fix:** playlists now find their songs by saved ID among all saved songs. The
+  database format is unchanged, so libraries already on disk work without a rebuild.
+- **Evidence:** on a copy of Tim's saved library, the old code rejected everything.
+  The new code read all 16,462 songs, 1,285 albums, 601 artists and 14 playlists.
+- An existing test now includes a second playlist that shares a song. It was seen to
+  fail before the fix.
+- Reading the library still takes about 4.7 seconds (#204), and still waits for the
+  server to answer (#203).
+- Gate: build with zero compiler warnings; **272 tests, 0 failures/skips**;
+  SwiftLint 0 violations. The check in the running app is waiting on Tim.
 
 ## Now-playing display is easier to read (2026-12-27) ✅
 
