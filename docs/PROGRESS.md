@@ -47,8 +47,8 @@ Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
 Issue #189 ✅ (streamed FLAC tracks decode to their full length; checked by ear
 by Tim) ·
 Issue #123 ✅ (`#` column in the column browser; checked live by Tim) ·
-Now-playing display readability 🚧 (larger, brighter text and a paler light-mode
-panel; awaiting Tim's live check) ·
+Now-playing display readability ✅ (larger, brighter text and a paler light-mode
+panel; approved by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -92,7 +92,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Now-playing display is easier to read (2026-12-27) 🚧
+## Now-playing display is easier to read (2026-12-27) ✅
 
 - The title is 12pt, and the artist line and times are 11pt. The title and artist
   line were 10pt, and the times were 9.5pt. The display keeps its height and width.
@@ -108,7 +108,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
   from mockups.
 - No test was added, under the house rule on layout constants.
 - Checked in a test window in dark mode, light mode, and with nothing playing.
-  Tim's check in the running app is still to come.
+  Tim ran the branch's build and approved it on 2026-12-28.
 
 ## Issue #123: track numbers in the column browser (2026-12-27) ✅
 
@@ -4770,9 +4770,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
-- 🚧 Now-playing display readability (2026-12-27): unsigned build zero compiler
+- ✅ Now-playing display readability (2026-12-27): unsigned build zero compiler
   warnings; **272 tests, 0 failures/skips**, run as two halves; SwiftLint and diff
-  checks clean. Awaiting Tim's live check.
+  checks clean. Approved by Tim on 2026-12-28.
 - ✅ Issue #123 (2026-12-27): unsigned build zero compiler warnings; **272 tests
   / 288 executions, 0 failures/skips**; SwiftLint and diff checks clean.
   Checked live by Tim.
