@@ -80,7 +80,7 @@ queue.
   list's scroll range grows with it and the last playlist stays reachable. When
   nothing is running it is absent and reserves no space. The sidebar is always
   visible, so the line shows on every page.
-  - "Connecting…" while reaching the server, before saved data is known
+  - "Connecting…" while reaching the server, with any saved rows already up
   - "Scanning server…" during a server-side scan
   - "Loading songs…", then the climbing "N songs loaded", on a first sync
   - "Updating library…" when starting from saved data, and during the full
@@ -92,6 +92,9 @@ queue.
 
 Grouped like iTunes, using `Section`s and SF Symbols:
 
+  When the server can't be used at launch, the line says so and offers **Try
+  Again** while the app keeps checking by itself. A refused login says to check
+  Settings (#203).
 - **Library**
   - Home · Albums · Artists · Songs · Favorites (starred). Genre browsing
     lives in the column browser (no separate sidebar item).
@@ -121,7 +124,8 @@ Grouped like iTunes, using `Section`s and SF Symbols:
 - **Playlists**
   - The user's server playlists (live from `getPlaylists`), each selectable;
     context menu for rename/delete; "+" to create.
-  - Saved playlist selection reloads after verified metadata seeding and after
+  - Saved playlist selection reloads when saved rows arrive, when the server
+    accepts the login, and after
     a session reset/rescan. Detail tracks render before native Work enrichment;
     canceled or superseded detail work cannot restore an edited/deleted playlist
     in the persistent store.

@@ -2,13 +2,13 @@
 
 > **Decision (#128 / #146):** Persistent library metadata is a warm-start
 > speed optimization. The server remains authoritative and a verified
-> connection is still required. #146 supplies the versioned SwiftData schema;
+> connection is still required for everything except showing saved rows (#203). #146 supplies the versioned SwiftData schema;
 > #147–151 add the actor-owned store lifecycle, seed, write-behind, and full
 > reconciliation path.
 
 **Persisted by the running app:** artwork and server-scoped library metadata.
-Metadata never bypasses connection verification, and a failed or incomplete
-refresh cannot prune the last complete disk snapshot. No audio is cached or
+Saved rows are shown at launch before the server has answered. They are
+read-only until it accepts the login, and a failed or incomplete refresh cannot prune the last complete disk snapshot. No audio is cached or
 downloaded by this feature; every play continues to stream from the server.
 
 ## Persistent metadata store
@@ -16,12 +16,44 @@ downloaded by this feature; every play continues to stream from the server.
 `LibraryMetadataStore` is an actor over the versioned SwiftData schema in
 `Models/MetadataStore`. Its root is under the app Caches directory, with a
 hashed scope for normalized server URL, username, and API-key identity. It
-never stores passwords or API-key material. `open(for:)` is called only after
-the connection ping succeeds; a session token gates every read, write, and
+never stores passwords or API-key material. At launch `open(for:)` runs beside
+the connection ping; a session token gates every read, write, and
 sync completion. `close()` retires the session but leaves the disk snapshot
 available for the next verified connection.
 
-The connection hook reads the snapshot before starting live library loads.
+### Launch order (#203)
+
+`LibraryModel.metadataReadiness` controls what may happen:
+
+| State | Saved rows | Live loads and writes to the store |
+|---|---|---|
+| `waiting` | being read | wait |
+| `unverified` | on screen | do nothing |
+| `ready` | on screen, being replaced | run |
+| `disconnected` | hidden | do nothing |
+
+`ConnectionModel.refresh()` starts `showSavedLibrary` and the ping together.
+
+- **The server accepts the login:** the same session becomes `ready`. Nothing is
+  cleared or read again, and the usual full refresh starts.
+- **The server can't be used:** the rows stay and `serverProblem` is
+  `.unavailable`. A background check runs after 5 seconds, then doubles its wait
+  up to a minute. When the server answers, the app reconnects.
+- **The server refuses the login** (HTTP 401 or 403, or API codes 40 to 44 and
+  50): the library is hidden and nothing is retried.
+
+While `unverified`, albums, artists, genres and playlists open from the saved
+rows. Home's server shelves and Composers are not saved, so they wait. A saved
+playlist can't be edited: edits go by position or replace the whole playlist, so
+one made from an old copy could remove the wrong song or undo newer changes.
+Editing returns once the server's copy has loaded.
+
+Saving unchanged details in Settings counts as a reconnect and follows the same
+rules. Saving different details verifies them first, as before.
+
+### Seeding and refresh
+
+The snapshot is read before live library loads start.
 Seeded rows are marked separately from completed live collections, so a
 nonempty seed never suppresses the server refresh. Live fetches publish to the
 observable model first and enqueue serialized, best-effort writes. Summary
@@ -51,7 +83,8 @@ shared a song (#202).
 
 - Settings **Test Connection** validates only the unsaved form. Failure reports
   an error without retiring the current library/store or changing the persisted
-  connection generation. Persisted connect/refresh failures still invalidate.
+  connection generation. A refused login, or a failed connect with changed
+  details, still invalidates. An unreachable server does not (#203).
 - An empty `search3` followed by a random-sample fallback is never a complete
   inventory, even when the sample is empty. It cannot authorize song deletion
   and is not cached as a completed walk. A truly empty server therefore retains
@@ -227,7 +260,7 @@ The #151 consolidation review retains the following distinct responsibilities:
 No additional cache is made redundant by the warm-start layer. The former
 `cachedAllSongs`/`cachedSongIndex` duplication was already removed in #141.
 There is consequently no cache-removal follow-up from this review. The matrix
-above describes live state; persisted metadata adds a verified initial seed,
+above describes live state; persisted metadata adds an initial seed,
 then the same live loaders and once-per-session reconciliation refresh it.
 The Subsonic cache now stores `AllSongsOutcome` (songs plus completeness), not
 a bare array. Complete sync rejects random fallback and incomplete pagination.
