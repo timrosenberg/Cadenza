@@ -24,12 +24,9 @@ enum MetadataMapping {
 
     /// SwiftData to-many arrays do not carry the server's sequence. The optional
     /// ID list preserves order, repeats, and unfetched (nil) versus fetched-empty.
-    static func ordered<Value: Identifiable>(_ values: [Value], ids: [String]?) throws -> [Value]?
-        where Value.ID == String {
-        guard let ids else { return nil }
-        let byID = Dictionary(uniqueKeysWithValues: unique(values).map { ($0.id, $0) })
-        return try ids.map {
-            guard let value = byID[$0] else { throw MappingError.missingRelatedRecord }
+    static func resolve<Value>(_ ids: [String]?, in values: [String: Value]) throws -> [Value]? {
+        try ids?.map {
+            guard let value = values[$0] else { throw MappingError.missingRelatedRecord }
             return value
         }
     }

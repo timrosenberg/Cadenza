@@ -17,7 +17,11 @@ struct MetadataStoreUpdateTests {
         album.songs.reverse()
         try context.save()
         let reader = ModelContext(container)
-        #expect(try reader.fetch(FetchDescriptor<CachedArtist>()).first?.value() == input)
+        let savedSongs = try reader.fetch(FetchDescriptor<CachedSong>()).map { try $0.value() }
+        let songsByID = Dictionary(uniqueKeysWithValues: savedSongs.map { ($0.id, $0) })
+        let savedAlbums = try reader.fetch(FetchDescriptor<CachedAlbum>()).map { try $0.value(songs: songsByID) }
+        let albumsByID = Dictionary(uniqueKeysWithValues: savedAlbums.map { ($0.id, $0) })
+        #expect(try reader.fetch(FetchDescriptor<CachedArtist>()).first?.value(albums: albumsByID) == input)
     }
 
     @Test func deletingAlbumKeepsPlaylistSongsUsable() throws {

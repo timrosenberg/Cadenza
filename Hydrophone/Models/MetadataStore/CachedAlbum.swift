@@ -41,7 +41,16 @@ extension MetadataSchemaV1 {
             self.songs = songs
         }
 
-        func value() throws -> Album {
+        /// Songs resolve by ID from values already converted, not through the
+        /// `songs` link, which would convert every one of them again (#204).
+        func value(songs: [String: Song]) throws -> Album {
+            var result = try summary()
+            result.song = try MetadataMapping.resolve(songIDs, in: songs)
+            return result
+        }
+
+        /// The album's own fields, without its songs.
+        func summary() throws -> Album {
             var result = Album(id: id, name: name)
             result.artist = artist
             result.artistId = artistId
@@ -53,7 +62,6 @@ extension MetadataSchemaV1 {
             result.genres = try MetadataMapping.decode(genresData, as: [GenreRef].self)
             result.starred = starred
             result.discTitles = try MetadataMapping.decode(discTitlesData, as: [DiscTitle].self)
-            result.song = try MetadataMapping.ordered(songs.map { try $0.value() }, ids: songIDs)
             return result
         }
     }

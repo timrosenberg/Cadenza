@@ -47,10 +47,7 @@ extension MetadataSchemaV1 {
             result.comment = comment
             result.changed = changed
             result.coverArt = coverArt
-            result.entry = try entryIDs?.map { id in
-                guard let song = songs[id] else { throw MetadataMapping.MappingError.missingRelatedRecord }
-                return song
-            }
+            result.entry = try MetadataMapping.resolve(entryIDs, in: songs)
             return result
         }
     }

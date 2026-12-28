@@ -17,10 +17,10 @@ struct MetadataStoreSchemaTests {
         try context.save()
         let reader = ModelContext(container)
         for album in try reader.fetch(FetchDescriptor<CachedAlbum>()) {
-            #expect(try album.value().song == (album.id == "empty" ? [] : nil))
+            #expect(try album.value(songs: [:]).song == (album.id == "empty" ? [] : nil))
         }
         for artist in try reader.fetch(FetchDescriptor<CachedArtist>()) {
-            #expect(try artist.value().album == (artist.id == "empty" ? [] : nil))
+            #expect(try artist.value(albums: [:]).album == (artist.id == "empty" ? [] : nil))
         }
         for playlist in try reader.fetch(FetchDescriptor<CachedPlaylist>()) {
             #expect(try playlist.value(songs: [:]).entry == (playlist.id == "empty" ? [] : nil))

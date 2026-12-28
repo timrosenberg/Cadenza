@@ -107,7 +107,7 @@ final class LibraryMetadataStoreBatch {
         let linked = value.song == nil ? (preserve ? record.songs : [])
             : try MetadataMapping.unique(value.song ?? []).map { try upsert($0, richMerge: richMerge) }
         value.discTitles = try value.discTitles ?? MetadataMapping.decode(record.discTitlesData, as: [DiscTitle].self)
-        if richMerge { value = try Self.preservingRichFields(value, existing: record.value()) }
+        if richMerge { value = try Self.preservingRichFields(value, existing: record.summary()) }
         if hasAuthoritativeFavorites { value.starred = record.starred }
         try record.update(value, songs: linked)
         record.songIDs = ids
