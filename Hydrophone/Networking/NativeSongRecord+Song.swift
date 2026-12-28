@@ -46,7 +46,7 @@ extension NativeSongRecord {
         return song
     }
 
-    private static func date(_ value: String?) -> Date? {
+    static func date(_ value: String?) -> Date? {
         guard let value else { return nil }
         return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
             ?? (try? Date.ISO8601FormatStyle().parse(value))
@@ -101,4 +101,19 @@ extension NativeSongRecord {
         "dsf": "audio/x-dsf", "wv": "audio/x-wavpack", "wvp": "audio/x-wavpack",
         "tak": "audio/tak", "mka": "audio/x-matroska"
     ]
+}
+
+extension Song {
+    /// The details only Navidrome's own list carries. A nil record, or a tag it
+    /// no longer has, clears them.
+    mutating func setNativeDetails(from record: NativeSongRecord?) {
+        let info = record.flatMap(LibrarySongIndex.workInfo(from:))
+        work = info?.work
+        movementName = info?.movementName
+        movementNumber = info?.movementNumber
+        movementTotal = info?.movementTotal
+        bitDepth = record?.bitDepth
+        artists = record?.artistCreditNames
+        composers = record?.composerCreditNames
+    }
 }

@@ -94,6 +94,11 @@ actor LibraryMetadataStore: MetadataPersistence {
                 let generation = (states.first { $0.collection == "library" }?.generation ?? 0) + 1
                 try MetadataRecords.upsert(LibrarySyncSnapshot(collection: "library", generation: generation,
                                                                lastSyncedAt: Date()), in: context)
+                // Saved with the rows they describe, or not at all.
+                try MetadataRecords.upsert(LibrarySyncSnapshot(collection: "imports",
+                                                               lastSyncedAt: snapshot.importedThrough), in: context)
+                try MetadataRecords.upsert(LibrarySyncSnapshot(collection: "fullSync",
+                                                               lastSyncedAt: snapshot.lastFullSyncAt), in: context)
                 try context.save()
             }
             return true

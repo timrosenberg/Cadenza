@@ -25,6 +25,10 @@ struct LibraryMetadataSnapshot: Sendable {
     var favorites: MetadataFavorites?
     var lastSyncedAt: Date?
     var includesNativeMetadata = false
+    /// Every album Navidrome stamped up to this moment is included (#209). It is
+    /// the server's own time. Nil when the songs lack Navidrome's details.
+    var importedThrough: Date?
+    var lastFullSyncAt: Date?
 }
 
 enum MetadataWrite: Sendable {

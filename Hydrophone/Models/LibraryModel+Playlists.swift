@@ -15,7 +15,7 @@ extension LibraryModel {
     }
 
     func loadPlaylistsIfNeeded() async {
-        guard await metadataAllowsLoading() else { return }
+        guard await needsLiveLoad() else { return }
         guard playlists.isEmpty || seededPlaylists else { return }
         let generation = librarySessionGeneration
         guard playlistsLoadingGeneration != generation else { return }

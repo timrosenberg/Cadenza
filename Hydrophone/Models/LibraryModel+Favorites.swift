@@ -5,7 +5,7 @@ import Foundation
 /// LibraryModel+Playlists.swift.
 extension LibraryModel {
     func loadStarredIfNeeded() async {
-        guard await metadataAllowsLoading() else { return }
+        guard await needsLiveLoad() else { return }
         // `starredLoaded` (not emptiness): a user with zero favorites would
         // otherwise refetch on every appearance; the generation-owned
         // in-flight identity stops same-session callers from duplicating it.

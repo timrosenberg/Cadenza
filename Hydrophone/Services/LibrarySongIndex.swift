@@ -89,15 +89,7 @@ final class LibrarySongIndex: Sendable {
             // become a complete snapshot that erases persisted work metadata.
             let native = try await songIndexSnapshot()
             for index in songs.indices {
-                let record = native.record(id: songs[index].id)
-                let work = record.flatMap(Self.workInfo(from:))
-                songs[index].work = work?.work
-                songs[index].movementName = work?.movementName
-                songs[index].movementNumber = work?.movementNumber
-                songs[index].movementTotal = work?.movementTotal
-                songs[index].bitDepth = record?.bitDepth
-                songs[index].artists = record?.artistCreditNames
-                songs[index].composers = record?.composerCreditNames
+                songs[index].setNativeDetails(from: native.record(id: songs[index].id))
             }
         }
         guard !Task.isCancelled, await client.currentCredentials == creds else {
@@ -310,7 +302,7 @@ final class LibrarySongIndex: Sendable {
 
     /// `nil` when `record` carries none of the four tags — the shared "is
     /// there anything to show" rule for every work/movement join.
-    private static func workInfo(from record: NativeSongRecord) -> WorkInfo? {
+    static func workInfo(from record: NativeSongRecord) -> WorkInfo? {
         let tags = record.tags ?? [:]
         let info = WorkInfo(
             work: tags["work"]?.first,

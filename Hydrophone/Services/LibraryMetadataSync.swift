@@ -4,24 +4,48 @@ import Foundation
 /// this succeeds, so a failed page never grants permission to prune old rows.
 struct LibraryMetadataSync: Sendable {
     let client: SubsonicClient
+    let navidrome: NavidromeClient
     let songIndex: LibrarySongIndex
     let nativeFeaturesAvailable: @Sendable () async -> Bool
 
-    func fetch(using credentials: ServerCredentials) async throws -> LibraryMetadataSnapshot {
+    /// Everything. `importedThrough` must have been read before the song walk
+    /// began, so a change that lands during it isn't taken as included.
+    func fetch(using credentials: ServerCredentials, importedThrough: Date?) async throws -> LibraryMetadataSnapshot {
         async let songs = songIndex.completeSongs(using: credentials)
+        async let inventory = inventory(using: credentials)
+        var result = try await snapshot(songs: songs, inventory: inventory)
+        try Task.checkCancellation()
+        guard await client.currentCredentials == credentials else { throw CancellationError() }
+        result.includesNativeMetadata = await nativeFeaturesAvailable()
+        result.importedThrough = result.includesNativeMetadata ? importedThrough : nil
+        result.lastFullSyncAt = Date()
+        return result
+    }
+
+    /// Everything except the songs. Small enough to fetch every time.
+    struct Inventory: Sendable {
+        var albums: [Album]
+        var artists: [ArtistIndex]
+        var genres: [Genre]
+        var playlists: [Playlist]
+        var starred: StarredContent
+    }
+
+    func inventory(using credentials: ServerCredentials) async throws -> Inventory {
         async let albums = allAlbums(using: credentials)
         async let artists = client.list(.artists, using: credentials, of: ArtistIndex.self)
         async let genres = client.list(.genres, using: credentials, of: Genre.self)
         async let playlists = allPlaylists(using: credentials)
-        async let favorites = client.object(.starred2, using: credentials, as: StarredContent.self)
-        let (fetchedSongs, fetchedAlbums, artistGroups, fetchedGenres, fetchedPlaylists, starred)
-            = try await (songs, albums, artists, genres, playlists, favorites)
-        try Task.checkCancellation()
-        guard await client.currentCredentials == credentials else { throw CancellationError() }
+        async let starred = client.object(.starred2, using: credentials, as: StarredContent.self)
+        return try await Inventory(albums: albums, artists: artists, genres: genres,
+                                   playlists: playlists, starred: starred)
+    }
 
+    func snapshot(songs fetchedSongs: [Song], inventory: Inventory) -> LibraryMetadataSnapshot {
+        let starred = inventory.starred
         let songsByID = Dictionary(uniqueKeysWithValues: fetchedSongs.map { ($0.id, $0) })
         let albumSongs = Dictionary(grouping: fetchedSongs, by: { $0.albumId ?? "" })
-        let completeAlbums = fetchedAlbums.map { value in
+        let completeAlbums = inventory.albums.map { value in
             var album = value
             album.song = (albumSongs[value.id] ?? []).sorted {
                 ($0.discNumber ?? 0, $0.track ?? 0, $0.id) < ($1.discNumber ?? 0, $1.track ?? 0, $1.id)
@@ -29,27 +53,25 @@ struct LibraryMetadataSync: Sendable {
             return album
         }
         let artistAlbums = Dictionary(grouping: completeAlbums, by: { $0.artistId ?? "" })
-        let completeArtists = artistGroups.flatMap { $0.artist ?? [] }.map { value in
+        let completeArtists = inventory.artists.flatMap { $0.artist ?? [] }.map { value in
             var artist = value
             artist.album = artistAlbums[value.id] ?? []
             return artist
         }
-        let completePlaylists = fetchedPlaylists.map { value in
+        let completePlaylists = inventory.playlists.map { value in
             var playlist = value
             playlist.entry = value.entry?.compactMap { songsByID[$0.id] }
             return playlist
         }
         let albumIDs = Set(completeAlbums.map(\.id))
         return LibraryMetadataSnapshot(
-            artists: completeArtists, albums: completeAlbums, songs: fetchedSongs, genres: fetchedGenres,
+            artists: completeArtists, albums: completeAlbums, songs: fetchedSongs, genres: inventory.genres,
             playlists: completePlaylists,
             favorites: MetadataFavorites(songs: (starred.song ?? []).compactMap { song in
                 guard var full = songsByID[song.id] else { return nil }
                 full.starred = song.starred
                 return full
-            }, albums: (starred.album ?? []).filter { albumIDs.contains($0.id) }),
-            includesNativeMetadata: await nativeFeaturesAvailable()
-        )
+            }, albums: (starred.album ?? []).filter { albumIDs.contains($0.id) }))
     }
 
     private func allAlbums(using credentials: ServerCredentials) async throws -> [Album] {
