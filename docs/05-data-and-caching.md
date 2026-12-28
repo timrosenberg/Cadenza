@@ -35,7 +35,7 @@ available for the next verified connection.
 `ConnectionModel.refresh()` starts `showSavedLibrary` and the ping together.
 
 - **The server accepts the login:** the same session becomes `ready`. Nothing is
-  cleared or read again, and the usual full refresh starts.
+  cleared or read again, and the update described below starts.
 - **The server can't be used:** the rows stay and `serverProblem` is
   `.unavailable`. A background check runs after 5 seconds, then doubles its wait
   up to a minute. When the server answers, the app reconnects.
@@ -50,6 +50,39 @@ Editing returns once the server's copy has loaded.
 
 Saving unchanged details in Settings counts as a reconnect and follows the same
 rules. Saving different details verifies them first, as before.
+
+### Updating only what changed (#209)
+
+After the server accepts the login, `LibraryMetadataSync.update` tries to bring
+the saved library up to date without listing every song. Loads that would start a
+full download wait for its answer (`needsLiveLoad`).
+
+1. Ask for the newest `importedAt` stamps on `/api/album`. Navidrome stamps an
+   album whenever a scan adds, rewrites or loses one of its files, whatever the
+   file's own date. A full rescan stamps every album.
+2. Fetch the songs of the albums stamped since the last update, and replace them.
+3. Fetch the small lists every time: albums, artists, genres, playlists and
+   favorites. Fetch recent plays too, because plays don't stamp albums.
+4. Save the whole library only if songs, albums, artists or genres changed.
+   Otherwise save just the plays, playlists or favorites that did.
+
+It gives up, and the full update runs, when:
+
+- the last full update was a week or more ago
+- more than 100 albums or plays are new
+- the song total doesn't match the server's, or a song's album is not listed
+- the newest stamp is older than the saved one
+- Navidrome's own API isn't available, or any request fails
+- the saved library predates this feature
+
+**Scan Library** always runs a full update. The saved stamp is the server's own
+time, read before the songs are, and stored in the same transaction as the rows
+it describes. It uses two more `LibrarySyncState` rows, `imports` and `fullSync`,
+so the schema is unchanged.
+
+Once the library carries Navidrome's details, `joinWorkInfo` and the Composers
+page read them from memory. Asking `LibrarySongIndex` would download the full
+list again.
 
 ### Seeding and refresh
 

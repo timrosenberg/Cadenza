@@ -9,6 +9,7 @@ final class SongPresentation {
     private var sorts: [Sort: [Song]] = [:]
     private var sortOrder: [Sort] = []
     private(set) var sortBuildCount = 0
+    private(set) lazy var songsByID = Dictionary(songs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
     private struct Sort: Hashable {
         let key: String

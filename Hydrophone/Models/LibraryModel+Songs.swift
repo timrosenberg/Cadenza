@@ -32,7 +32,7 @@ extension LibraryModel {
     }
 
     func loadSongsIfNeeded() async {
-        guard await metadataAllowsLoading() else { return }
+        guard await needsLiveLoad() else { return }
         if case .loading = songsState { return }
         if case .failed = songsState {
             // Partial rows remain usable, but must not prevent a fresh attempt.

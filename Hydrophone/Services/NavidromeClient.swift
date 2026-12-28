@@ -300,3 +300,15 @@ actor NavidromeClient {
         return base + "/api/" + resource
     }
 }
+
+extension NavidromeClient {
+    /// The first `count` rows of a list, and how many there are in all.
+    func firstPage<T: Decodable & Sendable>(
+        path: String, sort: String, order: String, extraQuery: [URLQueryItem] = [],
+        count: Int, using creds: ServerCredentials
+    ) async throws(NavidromeError) -> (items: [T], total: Int) {
+        let query = PageQuery(path: path, sort: sort, order: order, extraQuery: extraQuery, credentials: creds)
+        let page = try await fetchPage(query, start: 0, end: count, as: T.self)
+        return (page.items, page.totalCount)
+    }
+}

@@ -12,6 +12,22 @@ extension LibraryModel {
     /// aren't available, so a plain Subsonic server never pays for or sees
     /// this.
     func joinWorkInfo(into songs: inout [Song]) async {
-        await songIndex.join(into: &songs)
+        guard songsHaveNativeDetails, await nativeFeaturesAvailable() else {
+            await songIndex.join(into: &songs)
+            return
+        }
+        // The whole library is already here with these details, so asking the
+        // server would download its full song list for nothing (#209).
+        let known = songPresentation.songsByID
+        for index in songs.indices {
+            guard let song = known[songs[index].id] else { continue }
+            songs[index].work = song.work
+            songs[index].movementName = song.movementName
+            songs[index].movementNumber = song.movementNumber
+            songs[index].movementTotal = song.movementTotal
+            songs[index].bitDepth = song.bitDepth
+            songs[index].artists = song.artists
+            songs[index].composers = song.composers
+        }
     }
 }

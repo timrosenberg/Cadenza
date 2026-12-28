@@ -31,7 +31,9 @@ enum LibraryMetadataReader {
             favorites: states.contains { $0.collection == "favorites" }
                 ? MetadataFavorites(songs: songs.filter { $0.starred != nil },
                                     albums: albums.filter { $0.starred != nil }) : nil,
-            lastSyncedAt: states.first { $0.collection == "library" }?.lastSyncedAt)
+            lastSyncedAt: states.first { $0.collection == "library" }?.lastSyncedAt,
+            importedThrough: states.first { $0.collection == "imports" }?.lastSyncedAt,
+            lastFullSyncAt: states.first { $0.collection == "fullSync" }?.lastSyncedAt)
     }
 
     private static func songs(from container: ModelContainer) throws -> [Song] {

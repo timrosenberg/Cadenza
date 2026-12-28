@@ -128,6 +128,12 @@ final class LibraryModel {
     @ObservationIgnored var metadataWriteTask: Task<Void, Never>?
     @ObservationIgnored var savedLibraryCredentials: ServerCredentials?
     @ObservationIgnored var savedLibraryTask: Task<Void, Never>?
+    /// What was read from disk, until it has been checked against the server.
+    @ObservationIgnored var savedSnapshot: LibraryMetadataSnapshot?
+    /// True when the saved library was brought up to date by itself.
+    @ObservationIgnored var savedLibraryCheck: Task<Bool, Never>?
+    /// `songs` is the whole library, with the details only Navidrome's own list has.
+    @ObservationIgnored var songsHaveNativeDetails = false
     @ObservationIgnored var metadataWaiters: [CheckedContinuation<Bool, Never>] = []
     var metadataReadiness: MetadataReadiness
     var seededSongs = false
@@ -195,13 +201,13 @@ final class LibraryModel {
     func loadAlbumsIfNeeded() async {
         // Retry when empty unless a request is already in flight, so a transient
         // failure (e.g. a network timeout) doesn't blank the grid until relaunch.
-        guard await metadataAllowsLoading(), albums.isEmpty || seededAlbums else { return }
+        guard await needsLiveLoad(), albums.isEmpty || seededAlbums else { return }
         if case .loading = albumsState { return }
         await loadMoreAlbums()
     }
 
     func loadMoreAlbums() async {
-        guard await metadataAllowsLoading(), !albumsExhausted else { return }
+        guard await needsLiveLoad(), !albumsExhausted else { return }
         if case .loading = albumsState { return }
         let generation = librarySessionGeneration
         let albumGeneration = albumLoadGeneration
@@ -266,32 +272,10 @@ final class LibraryModel {
     // Internal (not private): also used by LibraryModel+Songs.swift.
     static let log = Logger(subsystem: "app.hydrophone", category: "library")
 
-    func changeAlbumSort(to type: String) async {
-        albumSortType = type
-        await reloadAlbums()
-    }
-
-    func changeAlbumFilter(to filter: AlbumFilter) async {
-        guard filter != albumFilter else { return }
-        albumFilter = filter
-        await reloadAlbums()
-    }
-
-    private func reloadAlbums() async {
-        albumLoadGeneration += 1
-        seededAlbums = false
-        liveAlbumPages = []
-        albums = []
-        albumOffset = 0
-        albumsExhausted = false
-        albumsState = .idle
-        await loadMoreAlbums()
-    }
-
     // MARK: - Artists
 
     func loadArtistsIfNeeded() async {
-        guard await metadataAllowsLoading(), artists.isEmpty || seededArtists else { return }
+        guard await needsLiveLoad(), artists.isEmpty || seededArtists else { return }
         if case .loading = artistsState { return }
         let generation = librarySessionGeneration
         await load("artist", into: \.artistsState, generation: generation) { () async throws(SubsonicError) in
@@ -330,7 +314,7 @@ final class LibraryModel {
 
     func loadGenresIfNeeded() async {
         // Albums and the column browser can both request genres at once.
-        guard await metadataAllowsLoading() else { return }
+        guard await needsLiveLoad() else { return }
         let generation = librarySessionGeneration
         guard genres.isEmpty || seededGenres, genresLoadingGeneration != generation else { return }
         genresLoadingGeneration = generation
@@ -361,6 +345,28 @@ final class LibraryModel {
 // MARK: - Discovery (radio mixes, album shuffle)
 
 extension LibraryModel {
+    func changeAlbumSort(to type: String) async {
+        albumSortType = type
+        await reloadAlbums()
+    }
+
+    func changeAlbumFilter(to filter: AlbumFilter) async {
+        guard filter != albumFilter else { return }
+        albumFilter = filter
+        await reloadAlbums()
+    }
+
+    private func reloadAlbums() async {
+        albumLoadGeneration += 1
+        seededAlbums = false
+        liveAlbumPages = []
+        albums = []
+        albumOffset = 0
+        albumsExhausted = false
+        albumsState = .idle
+        await loadMoreAlbums()
+    }
+
     /// Best-effort list fetch: failures resolve to `[]` (views show their
     /// empty states instead of an error). Internal (not private): also used
     /// by LibraryModel+Home.swift.

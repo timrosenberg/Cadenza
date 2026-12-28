@@ -29,6 +29,10 @@ extension LibraryModel {
         metadataSession = nil
         savedLibraryCredentials = nil
         savedLibraryTask = nil
+        savedSnapshot = nil
+        savedLibraryCheck?.cancel()
+        savedLibraryCheck = nil
+        songsHaveNativeDetails = false
         metadataReadiness = metadata == nil ? .ready : .disconnected
         seededSongs = false
         seededAlbums = false
@@ -47,6 +51,10 @@ extension LibraryModel {
     /// Called once the server has accepted `credentials`.
     func prepareMetadata(using credentials: ServerCredentials) async {
         if metadataReadiness == .unverified, savedLibraryCredentials == credentials {
+            // In place before anything can load, so loads wait for its answer.
+            if let saved = savedSnapshot, saved.importedThrough != nil {
+                savedLibraryCheck = Task { await updateSavedLibrary(saved, using: credentials) }
+            }
             metadataReadiness = .ready
             return
         }
@@ -64,7 +72,9 @@ extension LibraryModel {
         metadataSession = session
         if let session, let snapshot = await metadata.read(for: session) {
             guard generation == librarySessionGeneration else { return }
+            if readiness == .unverified { savedSnapshot = snapshot }
             songs = snapshot.songs
+            songsHaveNativeDetails = snapshot.importedThrough != nil
             seededSongs = !songs.isEmpty
             if albumSortType == "alphabeticalByName", albumFilter == .none {
                 albums = snapshot.albums.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -123,6 +133,10 @@ extension LibraryModel {
         let generation = librarySessionGeneration
         let albumGeneration = albumLoadGeneration
         let session = metadataSession
+        // Read before any song is, so nothing imported meanwhile is missed.
+        let importedThrough = await nativeFeaturesAvailable()
+            ? (try? await navidrome.latestImports(1, using: credentials))?.first?.importedAt : nil
+        if await savedLibraryCheck?.value == true { return }
         guard generation == librarySessionGeneration, !Task.isCancelled else { return }
         async let songs: Void = loadSongsIfNeeded()
         async let albums: Void = loadAlbumsIfNeeded()
@@ -139,8 +153,7 @@ extension LibraryModel {
         do {
             try Task.checkCancellation()
             guard generation == librarySessionGeneration else { throw CancellationError() }
-            let snapshot = try await LibraryMetadataSync(client: client, songIndex: songIndex,
-                nativeFeaturesAvailable: nativeFeaturesAvailable).fetch(using: credentials)
+            let snapshot = try await metadataSync.fetch(using: credentials, importedThrough: importedThrough)
             await metadataWriteTask?.value
             try Task.checkCancellation()
             guard generation == librarySessionGeneration else { throw CancellationError() }
@@ -154,14 +167,16 @@ extension LibraryModel {
         }
     }
 
-    private func publishReconciledMetadata(_ snapshot: LibraryMetadataSnapshot, albumGeneration: Int) {
+    func publishReconciledMetadata(_ snapshot: LibraryMetadataSnapshot, albumGeneration: Int) {
         // A completed full reconciliation replaces the bulk collections below
         // with a fresh server walk, so any per-item detail cached from before
         // it (#114) must drop too rather than keep serving pre-reconciliation
         // data alongside the now-current bulk lists. The helper also retires
         // any request that began before this reconciliation completed.
         invalidateDetailCaches()
+        savedSnapshot = nil
         songs = snapshot.songs
+        songsHaveNativeDetails = snapshot.importedThrough != nil
         seededSongs = false
         songsState = .loaded(())
         if albumGeneration == albumLoadGeneration, albumSortType == "alphabeticalByName", albumFilter == .none {
