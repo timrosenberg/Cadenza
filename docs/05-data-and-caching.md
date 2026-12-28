@@ -41,6 +41,12 @@ metadata readiness changes, including launch directly into a saved playlist.
 Ordinary playlist listing generations are separate from mutation revisions so
 background listing cannot retire an otherwise valid detail request.
 
+Playlists rebuild their track lists from the saved song IDs, looked up among all
+saved songs. The stored playlist-to-song link has no inverse, so SwiftData keeps
+it as one column on the song row and each song can link to only one playlist.
+Reading through that link rejected the whole snapshot whenever two playlists
+shared a song (#202).
+
 ### Review hardening (#153)
 
 - Settings **Test Connection** validates only the unsaved form. Failure reports

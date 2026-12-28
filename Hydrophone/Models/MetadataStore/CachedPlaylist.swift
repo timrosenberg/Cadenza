@@ -35,7 +35,10 @@ extension MetadataSchemaV1 {
             self.entries = entries
         }
 
-        func value() throws -> Playlist {
+        /// Entries resolve from `entryIDs` against every saved song. `entries` has
+        /// no inverse, so each song row can link to only one playlist and a song
+        /// in two playlists is missing from one of them (#202).
+        func value(songs: [String: Song]) throws -> Playlist {
             var result = Playlist(id: id, name: name)
             result.owner = owner
             result.public = `public`
@@ -44,7 +47,10 @@ extension MetadataSchemaV1 {
             result.comment = comment
             result.changed = changed
             result.coverArt = coverArt
-            result.entry = try MetadataMapping.ordered(entries.map { try $0.value() }, ids: entryIDs)
+            result.entry = try entryIDs?.map { id in
+                guard let song = songs[id] else { throw MetadataMapping.MappingError.missingRelatedRecord }
+                return song
+            }
             return result
         }
     }

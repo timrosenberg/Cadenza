@@ -83,7 +83,9 @@ struct LibraryMetadataStoreSyncTests {
             artists: [MetadataStoreFixtures.artist], albums: [MetadataStoreFixtures.album],
             songs: [MetadataStoreFixtures.song, Song(id: "song-2", title: "Other")],
             genres: [Genre(value: "Classical", songCount: 1, albumCount: 1)],
-            playlists: [MetadataStoreFixtures.playlist],
+            // Two playlists share a song: this once discarded the whole seed (#202).
+            playlists: [MetadataStoreFixtures.playlist,
+                        Playlist(id: "playlist-2", name: "Shared", entry: [MetadataStoreFixtures.song])],
             favorites: MetadataFavorites(songs: [MetadataStoreFixtures.song], albums: [MetadataStoreFixtures.album]))
         #expect(await store.finishSync(snapshot, token: token))
         await store.close()
