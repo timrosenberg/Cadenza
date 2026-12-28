@@ -55,8 +55,8 @@ Issue #203 🚧 (saved library shows before the server answers, with automatic
 reconnect; awaiting Tim's check in the running app) ·
 Issue #204 ✅ (saved library reads in about 0.9 seconds, down from 4.6; checked
 live by Tim) ·
-Issue #209 🚧 (part 1, faster full updates, checked live by Tim; part 2,
-updating only what changed, awaiting his check in the running app) ·
+Issue #209 ✅ (faster full updates, and launches that fetch only what changed;
+both checked live by Tim) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -100,7 +100,7 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 
 ---
 
-## Issue #209, part 2: launches fetch only what changed (2026-12-28) 🚧
+## Issue #209, part 2: launches fetch only what changed (2026-12-28) ✅
 
 - With a saved library, the app now asks Navidrome which albums changed and fetches
   only those. It used to download and save all 16,462 songs at every launch.
@@ -127,7 +127,10 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 - Three tests (five cases) cover an unchanged library, a changed album, and falling
   back to a full update. They were seen to fail with the safeguards removed.
 - Gate: build with zero compiler warnings; **277 tests, 0 failures/skips**;
-  SwiftLint 0 violations. The check in the running app is waiting on Tim.
+  SwiftLint 0 violations.
+- Tim ran the branch's build twice on 2026-12-28 and approved it as much faster. On the
+  second launch the update finished about 7 seconds after launch, down from about 79
+  that morning. It downloaded about 1.5 MB and did not save the whole library again.
 
 ## Issue #209, part 1: full library updates are about six times faster (2026-12-28) ✅
 
