@@ -47,6 +47,8 @@ Issue #105 ✅ (each album keeps its own saved sort; checked live by Tim) ·
 Issue #189 ✅ (streamed FLAC tracks decode to their full length; checked by ear
 by Tim) ·
 Issue #123 ✅ (`#` column in the column browser; checked live by Tim) ·
+Now-playing display readability 🚧 (larger, brighter text and a paler light-mode
+panel; awaiting Tim's live check) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -89,6 +91,24 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Now-playing display is easier to read (2026-12-27) 🚧
+
+- The title is 12pt, and the artist line and times are 11pt. The title and artist
+  line were 10pt, and the times were 9.5pt. The display keeps its height and width.
+- The artist line and times are brighter than the old secondary gray. Approximate
+  contrast, measured from mockup captures, went from 6.1 to 9.7 in dark mode.
+- In light mode the panel is much paler, because its gray fill worked against
+  the dark text. With the brighter text, contrast went from 3.3 to 8.6.
+- The outline is dark in light mode. A white one would vanish on the paler panel,
+  and hovering brightens it.
+- The times use the regular system font with fixed-width digits. It is narrower
+  than the monospaced font, which makes room for the larger size.
+- **Tradeoff:** long titles and artist lines cut off sooner. Tim chose this version
+  from mockups.
+- No test was added, under the house rule on layout constants.
+- Checked in a test window in dark mode, light mode, and with nothing playing.
+  Tim's check in the running app is still to come.
 
 ## Issue #123: track numbers in the column browser (2026-12-27) ✅
 
@@ -4750,6 +4770,9 @@ Status: **UI + data flow working in-memory; SwiftData cache not yet wired.**
   editing/reorder + favorites in M5; Now Playing center / media keys in M3.)
 
 ## Verification status
+- 🚧 Now-playing display readability (2026-12-27): unsigned build zero compiler
+  warnings; **272 tests, 0 failures/skips**, run as two halves; SwiftLint and diff
+  checks clean. Awaiting Tim's live check.
 - ✅ Issue #123 (2026-12-27): unsigned build zero compiler warnings; **272 tests
   / 288 executions, 0 failures/skips**; SwiftLint and diff checks clean.
   Checked live by Tim.

@@ -327,6 +327,10 @@ selections does not clear downstream selections.
   opts out of the system's glass capsule. It is 36pt tall, the same height as
   the capsules on either side. The different shape is deliberate: it reads as a
   display set between controls (#169).
+- LCD text is sized for reading at a glance: 12pt title, 11pt artist line and
+  times. The artist line and times are 85% primary, brighter than `.secondary`.
+  In light mode the panel's fill is much fainter and its outline is dark, so
+  dark text keeps its contrast and the hover highlight stays visible.
 - The transport and volume/panel clusters each use 8pt horizontal content
   padding inside their system-drawn toolbar bubbles. This keeps the bubbles'
   internal whitespace visually balanced while preserving the previous 16pt
