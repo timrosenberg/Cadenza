@@ -289,7 +289,10 @@ confirmed-by-live-capture API facts live in the E3 epic (#11) and its spike
 - **Song index (#24, #86):** `NavidromeClient.songIndex()` walks
   `/api/song?missing=false` fully via `paginatedGet`, excluding records whose
   files are missing/deleted. The filter is sent on every page and 401 retry;
-  pagination uses the filtered `X-Total-Count`. It caches the result
+  pagination uses the filtered `X-Total-Count`. Pages hold 4,000 songs in the
+  order they were added, three requests at a time, because Navidrome spends most
+  of each request finding the page. If that walk repeats a song or fails, it is
+  redone in pages of 500 by ID (#209). It caches the result
   (`[NativeSongRecord]`) in-actor for
   the app session — no disk persistence, matching the M2 decision to drop the
   SwiftData cache. Cache hits and coalesced in-flight builds are scoped to an

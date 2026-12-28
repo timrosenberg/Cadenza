@@ -330,12 +330,7 @@ final class LibrarySongIndex: Sendable {
         guard let creds = await navidrome.currentCredentials else { throw .notConfigured }
         do {
             return try await nativeCache.resolve(using: creds) {
-                let records = try await self.navidrome.paginatedGet(
-                    path: "song", sort: "id", order: "ASC",
-                    extraQuery: [URLQueryItem(name: "missing", value: "false")],
-                    pageSize: 500, using: creds, as: NativeSongRecord.self
-                )
-                return NativeSongIndexSnapshot(records: records)
+                NativeSongIndexSnapshot(records: try await self.walkNativeSongs(using: creds))
             }
         } catch {
             throw error as? NavidromeError ?? .transport("\(error)")
@@ -351,5 +346,42 @@ final class LibrarySongIndex: Sendable {
     func invalidate() async {
         await subsonicCache.invalidate()
         await nativeCache.invalidate()
+    }
+}
+
+// MARK: - Native song walk
+
+extension LibrarySongIndex {
+    /// Navidrome spends far longer finding a page than sending it, and longer
+    /// still the deeper the page is. A few large pages in the order songs were
+    /// added took 6 seconds for 16,000 songs, against 58 for pages of 500 by ID
+    /// (#209).
+    ///
+    /// That order is only safe when the server breaks ties the same way for
+    /// every page. If one doesn't, a song is repeated and another skipped, and a
+    /// skipped song would lose its saved work and movement. So a repeat, or a
+    /// server that can't deliver pages this large, falls back to the slow order.
+    private func walkNativeSongs(using creds: ServerCredentials) async throws(NavidromeError) -> [NativeSongRecord] {
+        do {
+            let records = try await nativeSongs(sort: "recently_added", pageSize: 4000, using: creds)
+            if Set(records.map(\.id)).count == records.count { return records }
+        } catch {
+            switch error {
+            case .transport, .http, .decoding:
+                if Task.isCancelled { throw error }
+            case .notConfigured, .apiKeyAuthUnsupported, .invalidURL, .authenticationFailed:
+                throw error
+            }
+        }
+        return try await nativeSongs(sort: "id", pageSize: 500, using: creds)
+    }
+
+    private func nativeSongs(sort: String, pageSize: Int,
+                             using creds: ServerCredentials) async throws(NavidromeError) -> [NativeSongRecord] {
+        try await navidrome.paginatedGet(
+            path: "song", sort: sort, order: "ASC",
+            extraQuery: [URLQueryItem(name: "missing", value: "false")],
+            pageSize: pageSize, using: creds, as: NativeSongRecord.self
+        )
     }
 }

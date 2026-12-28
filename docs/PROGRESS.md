@@ -55,6 +55,8 @@ Issue #203 🚧 (saved library shows before the server answers, with automatic
 reconnect; awaiting Tim's check in the running app) ·
 Issue #204 ✅ (saved library reads in about 0.9 seconds, down from 4.6; checked
 live by Tim) ·
+Issue #209 🚧 (part 1, faster full updates, checked live by Tim; part 2,
+updating only what changed, not started) ·
 Issue #157 🚧 (implemented and accepted for review: median 1,526 -> 160 ms;
 Tim accepted the observed 167 ms maximum on 2026-09-06; pending merge) ·
 M3 ✅ (playback live-verified end-to-end; seek + Now Playing/media keys work) ·
@@ -97,6 +99,31 @@ xcodebuild -project Hydrophone.xcodeproj -scheme Hydrophone \
 ```
 
 ---
+
+## Issue #209, part 1: full library updates are about six times faster (2026-12-28) ✅
+
+- Downloading every song's details from Tim's server took about 60 seconds of each
+  launch. The same code path now takes 9.6 seconds for 16,462 songs.
+- **Cause:** Navidrome's own song list, which carries work, movement and individual
+  credits, spends most of each request finding the page. The deeper the page, the
+  longer it takes. The app asked for 33 small pages, six at once.
+- **Fix:** pages of 4,000 songs in the order they were added, three at a time. That
+  list alone went from 57.6 seconds to about 6.5.
+- **Safety:** if a page order repeats a song, another was skipped, and the skipped one
+  would lose its saved work and movement. The app checks for repeats, and for servers
+  that can't deliver large pages. In either case it uses the old, slow way.
+- **Evidence:** both ways returned the same 16,462 songs. The app's own code, run
+  against Tim's server, found 5,661 songs with a work, the same as the saved library.
+- A new test covers the fallback. It was seen to fail with the protection removed.
+- **Visible change:** a composer's songs start in the order they were added. They
+  used to start in order of internal ID, which looked random.
+- Part 2, updating only what changed, is still to do.
+- Gate: build with zero compiler warnings; **274 tests, 0 failures/skips**;
+  SwiftLint 0 violations.
+- Tim ran the branch's build on 2026-12-28 and timed the update at about 26 seconds,
+  down from about 79. The system log shows downloads done 13 seconds after launch.
+  Most of the rest was saving the results on the Mac, in a build without compiler
+  optimization.
 
 ## Issue #204: the saved library opens in under a second (2026-12-28) ✅
 
