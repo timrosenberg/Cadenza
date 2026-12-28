@@ -67,7 +67,7 @@ struct SidebarView: View {
         // the last playlist can always scroll clear of the status line.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let status = LibrarySyncStatus.current(connection: connection, library: library) {
-                LibrarySyncStatusLabel(status: status)
+                LibrarySyncStatusLabel(status: status) { Task { await connection.refresh() } }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

@@ -69,6 +69,39 @@ struct PlaylistDetailViewTests {
         #expect(sent["songId"] == ["song-1", "song-2", "song-3", "song-1"])
     }
 
+    /// Edits go by position or replace the whole playlist, so one made from an
+    /// out-of-date saved copy could remove the wrong song or lose newer ones.
+    @Test func savedCopyCannotBeEditedUntilTheServerCopyArrives() async throws {
+        let gate = PlaylistDetailGate()
+        await gate.open()
+        await PlaylistDetailMockProtocol.reset()
+        await PlaylistDetailMockProtocol.setHandler(Self.handler(indexGate: gate, mutationGate: gate))
+        let store = MetadataIntegrationStore()
+        let saved = Playlist(id: "playlist-1", name: "Saved", entry: [Song(id: "old", title: "Old")])
+        await store.setSeed(LibraryMetadataSnapshot(playlists: [saved]))
+        let library = makeLibrary(metadata: store)
+        #expect(await library.showSavedLibrary(using: Self.credentials))
+        let window = makeWindow(library: library)
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+        }
+        try await waitUntil("render the saved copy") { displayedSongs(in: window).map(\.id) == ["old"] }
+        #expect(try editTitles(row: 0, in: window).isEmpty)
+
+        await library.prepareMetadata(using: Self.credentials)
+        try await waitUntil("render the server copy") {
+            displayedSongs(in: window).map(\.id) == ["song-1", "song-2"]
+        }
+        #expect(try editTitles(row: 0, in: window) == ["Move Down", "Remove from Playlist"])
+    }
+
+    private func editTitles(row: Int, in window: NSWindow) throws -> [String] {
+        let coordinator = try #require(Self.trackCoordinator(in: window))
+        let menu = try #require(coordinator.menuForSelection(IndexSet(integer: row)))
+        return menu.items.map(\.title).filter { ["Move Down", "Remove from Playlist"].contains($0) }
+    }
+
     /// Makes one edit through the row menu of a playlist that holds song-1
     /// twice, and returns the parameters of the request it sent.
     private func parametersSent(byChoosing title: String, row: Int,
@@ -108,19 +141,26 @@ struct PlaylistDetailViewTests {
         #expect(NSApp.sendAction(action, to: item.target, from: item))
     }
 
-    private func makeWindow() -> NSWindow {
-        let store = InMemoryCredentialStore(ServerCredentials(
-            baseURL: URL(string: "https://music.example.com")!,
-            username: "test", secret: "test", authMethod: .tokenSalt
-        ))
+    private static let credentials = ServerCredentials(
+        baseURL: URL(string: "https://music.example.com")!,
+        username: "test", secret: "test", authMethod: .tokenSalt
+    )
+
+    private func makeLibrary(metadata: (any MetadataPersistence)? = nil) -> LibraryModel {
+        let store = InMemoryCredentialStore(Self.credentials)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [PlaylistDetailMockProtocol.self]
         let session = URLSession(configuration: configuration)
-        let client = SubsonicClient(credentials: store, session: session)
-        let navidrome = NavidromeClient(credentials: store, session: session)
-        let library = LibraryModel(client: client, navidrome: navidrome,
-                                   nativeFeaturesAvailable: { true })
-        let connection = ConnectionModel(client: client, navidrome: navidrome, credentials: store)
+        return LibraryModel(client: SubsonicClient(credentials: store, session: session),
+                            navidrome: NavidromeClient(credentials: store, session: session),
+                            nativeFeaturesAvailable: { true }, metadata: metadata)
+    }
+
+    private func makeWindow(library: LibraryModel? = nil) -> NSWindow {
+        let library = library ?? makeLibrary()
+        let store = InMemoryCredentialStore(Self.credentials)
+        let client = library.client
+        let connection = ConnectionModel(client: client, navidrome: library.navidrome, credentials: store)
         let player = PlayerModel()
         let app = AppModel(credentials: store, client: client, playback: PlaybackService(client: client),
                            connection: connection, library: library, player: player)

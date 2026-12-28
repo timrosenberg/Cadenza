@@ -39,11 +39,14 @@ struct AlbumsView: View {
                 .fixedSize()
                 .disabled(app.isPreparingMix)
                 .help("Play random albums in full (uses the active filter)")
+                // The server does the filtering and sorting, so changing either
+                // before it answers would only empty the saved grid.
                 filterMenu
+                    .disabled(library.metadataReadiness == .unverified)
                 sortMenu
                     // Genre/year are list *types* server-side, so an active
                     // filter owns the ordering.
-                    .disabled(library.albumFilter != .none)
+                    .disabled(library.albumFilter != .none || library.metadataReadiness == .unverified)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)

@@ -61,6 +61,9 @@ final class ConnectionModel {
         }
     }
 
+    /// Set only by a failed `refresh()`; a failed Settings test isn't one.
+    private(set) var serverProblem: ServerProblem?
+
     /// Separate from `state`, which a Settings form test also drives and which
     /// reads `.connected` before the library load has started (#170).
     private var syncTracker = SyncPhaseTracker()
@@ -77,11 +80,16 @@ final class ConnectionModel {
     var transcodeFormat: String
     var transcodeMaxBitRate: Int
 
-    private let client: SubsonicClient
+    // Internal (not private): ConnectionModel+Reconnect.swift uses these.
+    let client: SubsonicClient
+    private(set) var connectionGeneration = 0
+    /// First wait before checking an unavailable server again; it doubles from
+    /// here up to a minute.
+    @ObservationIgnored var reconnectDelay: Duration = .seconds(5)
     private let navidrome: NavidromeClient
     private let credentials: CredentialStore
     @ObservationIgnored private var libraryInvalidationHandler: @MainActor () async -> Void = {}
-    private var connectionGeneration = 0
+    @ObservationIgnored private var savedLibraryHandler: @MainActor (ServerCredentials) async -> Bool = { _ in false }
     @ObservationIgnored private var libraryConnectionHandler: @MainActor (ServerCredentials) async -> Void = { _ in }
     @ObservationIgnored private var libraryRescanHandler: (@MainActor (ServerCredentials) async -> Void)?
     @ObservationIgnored private var songsLoadHandler: @MainActor () async -> Void = {}
@@ -108,30 +116,6 @@ final class ConnectionModel {
 
     var isConfigured: Bool { credentials.load() != nil }
 
-    /// Composition-root hook that clears every credential-scoped library
-    /// collection (Songs, Albums, Artists, Composers, Genres, Favorites, Home,
-    /// Playlists)
-    /// whenever the credentials, server, or library contents behind them
-    /// change — wired to `LibraryModel.reset()`.
-    func setLibraryInvalidationHandler(_ handler: @escaping @MainActor () async -> Void) {
-        libraryInvalidationHandler = handler
-    }
-
-    /// Composition-root hook that starts the complete Songs walk after a
-    /// persisted server connection succeeds, including first-time setup and
-    /// reconnects that happen after RootView's launch task has already run.
-    func setSongsLoadHandler(_ handler: @escaping @MainActor () async -> Void) {
-        songsLoadHandler = handler
-    }
-
-    func setLibraryConnectionHandler(_ handler: @escaping @MainActor (ServerCredentials) async -> Void) {
-        libraryConnectionHandler = handler
-    }
-
-    func setLibraryRescanHandler(_ handler: @escaping @MainActor (ServerCredentials) async -> Void) {
-        libraryRescanHandler = handler
-    }
-
     private func invalidateLibrary() async {
         await libraryInvalidationHandler()
     }
@@ -155,8 +139,16 @@ final class ConnectionModel {
 
     /// Verify, persist, then seed before allowing the session's live loads.
     func saveAndConnect() async {
+        // Unchanged details are just a reconnect, which keeps the saved library
+        // on screen if the server still can't be reached.
+        if let saved = credentials.load(), formCredentials() == saved {
+            await refresh()
+            if isConnected { persistTranscodePrefs() }
+            return
+        }
         connectionGeneration += 1
         let generation = connectionGeneration
+        serverProblem = nil
         let sync = syncTracker.begin(.connecting)
         defer { syncTracker.update(nil, owner: sync) }
         settleNativeFeatures(.checking)
@@ -181,8 +173,9 @@ final class ConnectionModel {
         }
     }
 
-    private func completeConnection(_ candidate: ServerCredentials, info: ServerInfo, generation: Int) async {
-        await invalidateLibrary()
+    private func completeConnection(_ candidate: ServerCredentials, info: ServerInfo, generation: Int,
+                                    keepingLibrary: Bool = false) async {
+        if !keepingLibrary { await invalidateLibrary() }
         guard generation == connectionGeneration, credentials.load() == candidate else { return }
         await libraryConnectionHandler(candidate)
         guard generation == connectionGeneration, credentials.load() == candidate else { return }
@@ -212,10 +205,12 @@ final class ConnectionModel {
         }
     }
 
-    /// Re-verify already-saved credentials (e.g. at launch).
+    /// Connect with the saved credentials (at launch, and when retrying). The
+    /// saved library is shown at once, while the server is still being asked.
     func refresh() async {
         connectionGeneration += 1
         let generation = connectionGeneration
+        serverProblem = nil
         settleNativeFeatures(.checking)
         guard let candidate = credentials.load() else {
             syncTracker.cancel()
@@ -228,16 +223,29 @@ final class ConnectionModel {
         let sync = syncTracker.begin(.connecting)
         defer { syncTracker.update(nil, owner: sync) }
         state = .connecting
+        let showSavedLibrary = savedLibraryHandler
+        let savedLibrary = Task {
+            // A read that starts late must not bring back a library that a
+            // refused login or a disconnect has already hidden.
+            guard !Task.isCancelled, generation == connectionGeneration else { return false }
+            return await showSavedLibrary(candidate)
+        }
         do {
             let info = try await client.testConnection(candidate)
+            let keepingLibrary = await savedLibrary.value
             guard generation == connectionGeneration else { return }
-            await completeConnection(candidate, info: info, generation: generation)
+            await completeConnection(candidate, info: info, generation: generation, keepingLibrary: keepingLibrary)
         } catch {
             guard generation == connectionGeneration else { return }
-            await invalidateLibrary()
-            guard generation == connectionGeneration else { return }
+            if error.isLoginRejection {
+                savedLibrary.cancel()
+                await invalidateLibrary()
+                guard generation == connectionGeneration else { return }
+            }
             settleNativeFeatures(.unavailable)
             state = .failed(error.userMessage)
+            serverProblem = error.isLoginRejection ? .loginRejected : .unavailable
+            if !error.isLoginRejection { reconnectWhenAvailable(candidate, generation: generation) }
         }
     }
 
@@ -270,6 +278,7 @@ final class ConnectionModel {
 
     func disconnect() async {
         connectionGeneration += 1
+        serverProblem = nil
         syncTracker.cancel()
         settleNativeFeatures(.unknown)
         try? credentials.clear()
@@ -320,6 +329,38 @@ final class ConnectionModel {
             scanMessage = (error as? SubsonicError)?.userMessage ?? error.localizedDescription
         }
     }
+}
+
+extension ConnectionModel {
+    /// Composition-root hook that clears every credential-scoped library
+    /// collection (Songs, Albums, Artists, Composers, Genres, Favorites, Home,
+    /// Playlists)
+    /// whenever the credentials, server, or library contents behind them
+    /// change — wired to `LibraryModel.reset()`.
+    func setLibraryInvalidationHandler(_ handler: @escaping @MainActor () async -> Void) {
+        libraryInvalidationHandler = handler
+    }
+
+    /// Composition-root hook that starts the complete Songs walk after a
+    /// persisted server connection succeeds, including first-time setup and
+    /// reconnects that happen after RootView's launch task has already run.
+    func setSongsLoadHandler(_ handler: @escaping @MainActor () async -> Void) {
+        songsLoadHandler = handler
+    }
+
+    func setLibraryConnectionHandler(_ handler: @escaping @MainActor (ServerCredentials) async -> Void) {
+        libraryConnectionHandler = handler
+    }
+
+    /// Composition-root hook that shows the saved library before the server has
+    /// answered. Returns whether it is showing and waiting to be verified.
+    func setSavedLibraryHandler(_ handler: @escaping @MainActor (ServerCredentials) async -> Bool) {
+        savedLibraryHandler = handler
+    }
+
+    func setLibraryRescanHandler(_ handler: @escaping @MainActor (ServerCredentials) async -> Void) {
+        libraryRescanHandler = handler
+    }
 
     func persistTranscodePrefs() {
         let defaults = UserDefaults.standard
@@ -327,9 +368,7 @@ final class ConnectionModel {
         defaults.set(transcodeFormat, forKey: "transcodeFormat")
         defaults.set(transcodeMaxBitRate, forKey: "transcodeMaxBitRate")
     }
-}
 
-extension ConnectionModel {
     /// Normalize a user-entered server address into a clean API base URL:
     /// assume `https://` when no scheme is given, and drop query/fragment, any
     /// trailing slash, and Navidrome's `/app` web-UI suffix (a common

@@ -3,38 +3,73 @@ import Testing
 @testable import Hydrophone
 
 extension ConnectionModelNativeFeaturesTests {
-    @Test func metadataSeedWaitsForVerifiedConnectionAndPrecedesLiveRows() async throws {
-        let gate = MetadataIntegrationGate()
+    @Test(.timeLimit(.minutes(1))) func savedLibraryShowsWithoutTheServerThenGoesLiveWhenItReturns() async throws {
+        let firstPing = MetadataIntegrationGate()
+        let retry = MetadataIntegrationGate()
+        let search = MetadataIntegrationGate()
+        let pings = MetadataResponseCounter()
         let persistence = MetadataIntegrationStore()
         await persistence.setSeed(LibraryMetadataSnapshot(songs: [Song(id: "seed", title: "Warm")]))
         await ConnectionProbeMockProtocol.reset()
         await ConnectionProbeMockProtocol.setAsyncHandler { request in
-            if request.url?.path.hasSuffix("search3.view") == true { await gate.wait() }
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("ping.view") {
+                switch await pings.next() {
+                case 1: await firstPing.wait(); return Self.response(status: 503)
+                case 2: await retry.wait()
+                default: break
+                }
+            }
+            if path.hasSuffix("search3.view") { await search.wait() }
             return Self.metadataResponse(request)
         }
         let (connection, library) = makeMetadataModels(persistence)
-        await connection.refresh()
-        await gate.waitUntilEntered()
-        #expect(connection.isConnected)
+        connection.reconnectDelay = .milliseconds(1)
+        let launch = Task { await connection.refresh() }
+        while library.songs.isEmpty { await Task.yield() }
         #expect(library.songs.map(\.id) == ["seed"])
-        await gate.release()
+        #expect(connection.state == .connecting)
+
+        // The server fails: the rows stay, and nothing loads or syncs.
+        await firstPing.release()
+        await launch.value
+        await library.loadSongsIfNeeded()
+        #expect(connection.serverProblem == .unavailable)
+        #expect(library.songs.map(\.id) == ["seed"])
+        #expect(await ConnectionProbeMockProtocol.count(pathSuffix: "search3.view") == 0)
+
+        // It comes back without being asked, and the rows are never cleared.
+        await retry.release()
+        await search.waitUntilEntered()
+        #expect(connection.isConnected)
+        #expect(connection.serverProblem == nil)
+        #expect(library.songs.map(\.id) == ["seed"])
+        #expect(await persistence.opens == 1)
+        await search.release()
         await library.metadataRefreshTask?.value
         #expect(library.songs.map(\.id) == ["live"])
         #expect(await persistence.finishedSyncs == 1)
     }
 
-    @Test func rejectedConnectionDoesNotReadOrExposeDiskSeed() async {
+    @Test(.timeLimit(.minutes(1))) func refusedLoginHidesTheSavedLibrary() async {
+        let ping = MetadataIntegrationGate()
         let persistence = MetadataIntegrationStore()
         await persistence.setSeed(LibraryMetadataSnapshot(songs: [Song(id: "private", title: "Private")]))
         await ConnectionProbeMockProtocol.reset()
-        await ConnectionProbeMockProtocol.setHandler { _ in
-            Self.response(status: 401)
+        await ConnectionProbeMockProtocol.setAsyncHandler { _ in
+            await ping.wait()
+            return Self.response(status: 401)
         }
         let (connection, library) = makeMetadataModels(persistence)
-        await connection.refresh()
+        connection.reconnectDelay = .milliseconds(1)
+        let launch = Task { await connection.refresh() }
+        while library.songs.isEmpty { await Task.yield() }
+        await ping.release()
+        await launch.value
         #expect(!connection.isConnected)
+        #expect(connection.serverProblem == .loginRejected)
         #expect(library.songs.isEmpty)
-        #expect(await persistence.opens == 0)
+        #expect(await library.metadataAllowsLoading() == false)
     }
 
     @Test func missingStoreStillLoadsTheLiveLibrary() async {

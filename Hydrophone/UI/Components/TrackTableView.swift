@@ -29,6 +29,8 @@ struct TrackTableView: View {
     var contentIsLoading: Bool = false
     var onRemoveFromPlaylist: ((IndexSet) -> Void)?
     var onMovePlaylist: ((IndexSet, Int) -> Void)?
+    /// False hides the edit commands and leaves the rest of playlist mode alone.
+    var playlistIsEditable = true
     /// Disc → subtitle; non-nil opts into disc group headers on multi-disc
     /// content (the album page passes this).
     var discHeaders: [Int: String]?
@@ -119,7 +121,7 @@ struct TrackTableView: View {
             addSingleSongItems(to: menu, song: song)
         }
 
-        if isPlaylist {
+        if isPlaylist, playlistIsEditable {
             addPlaylistModeItems(to: menu, indices: indices)
         }
         return menu

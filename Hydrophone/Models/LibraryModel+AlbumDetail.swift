@@ -15,6 +15,7 @@ extension LibraryModel {
     }
 
     func songs(forAlbum id: String) async -> [Song] {
+        if let saved = savedAlbum(id: id)?.song { return saved }
         guard await metadataAllowsLoading() else { return [] }
         let generation = librarySessionGeneration
         var songs = (try? await client.object(.album(id: id), as: Album.self))?.song ?? []
@@ -29,6 +30,8 @@ extension LibraryModel {
     /// a repeat visit to the same album returns the prior result instantly.
     func album(id: String) async -> Album? {
         if let cached = albumDetailCache[id] { return cached }
+        // Not cached, so the first visit after connecting fetches live.
+        if let saved = savedAlbum(id: id) { return saved }
         guard await metadataAllowsLoading() else { return nil }
         let generation = librarySessionGeneration
         let cacheGeneration = detailCacheGeneration
@@ -51,6 +54,7 @@ extension LibraryModel {
     /// an empty result for the rest of the session.
     func albums(forArtist id: String) async -> [Album] {
         if let cached = artistAlbumsCache[id] { return cached }
+        if let saved = savedAlbums(forArtist: id) { return saved }
         guard await metadataAllowsLoading() else { return [] }
         let generation = librarySessionGeneration
         let cacheGeneration = detailCacheGeneration

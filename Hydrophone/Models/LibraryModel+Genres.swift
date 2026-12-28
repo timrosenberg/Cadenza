@@ -2,6 +2,7 @@ extension LibraryModel {
     private static let genrePageSize = 500
 
     func songs(forGenre genre: String) async -> [Song] {
+        if let saved = savedSongs(forGenre: genre) { return saved }
         guard await metadataAllowsLoading() else { return [] }
         let generation = librarySessionGeneration
         var songs: [Song] = []

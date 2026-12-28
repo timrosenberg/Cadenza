@@ -121,7 +121,7 @@ extension ConnectionModelNativeFeaturesTests {
         let log = SyncStatusLog(connection: connection, library: library)
         await connection.refresh()
         #expect(!connection.isConnected)
-        #expect(log.current == nil)
+        #expect(log.current == .problem(.loginRejected))
 
         // Connected, but every song request fails.
         await ConnectionProbeMockProtocol.setHandler { request in

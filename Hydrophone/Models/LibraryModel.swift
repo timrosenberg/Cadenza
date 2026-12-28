@@ -3,8 +3,8 @@ import Observation
 import os
 
 /// Observable library-browsing state. Loads albums/artists/songs/genres from
-/// the server with pagination, seeding from the optional metadata store only
-/// after connection verification. Live values remain authoritative.
+/// the server with pagination, after seeding from the optional metadata store.
+/// Live values remain authoritative.
 @MainActor
 @Observable
 final class LibraryModel {
@@ -126,6 +126,8 @@ final class LibraryModel {
     /// answer this.
     var isRefreshingMetadata = false
     @ObservationIgnored var metadataWriteTask: Task<Void, Never>?
+    @ObservationIgnored var savedLibraryCredentials: ServerCredentials?
+    @ObservationIgnored var savedLibraryTask: Task<Void, Never>?
     @ObservationIgnored var metadataWaiters: [CheckedContinuation<Bool, Never>] = []
     var metadataReadiness: MetadataReadiness
     var seededSongs = false
@@ -246,13 +248,6 @@ final class LibraryModel {
         }
     }
 
-    /// Best-effort list fetch: failures resolve to `[]` (views show their
-    /// empty states instead of an error). Internal (not private): also used
-    /// by LibraryModel+Home.swift.
-    func fetchList<Element: SubsonicListElement>(_ endpoint: Endpoint) async -> [Element] {
-        (try? await client.list(endpoint, of: Element.self)) ?? []
-    }
-
     /// The next page for the current sort/filter combination. Filters are
     /// list *types* in the API, so an active filter takes over from the sort.
     private func albumPageEndpoint() -> Endpoint {
@@ -366,6 +361,13 @@ final class LibraryModel {
 // MARK: - Discovery (radio mixes, album shuffle)
 
 extension LibraryModel {
+    /// Best-effort list fetch: failures resolve to `[]` (views show their
+    /// empty states instead of an error). Internal (not private): also used
+    /// by LibraryModel+Home.swift.
+    func fetchList<Element: SubsonicListElement>(_ endpoint: Endpoint) async -> [Element] {
+        (try? await client.list(endpoint, of: Element.self)) ?? []
+    }
+
     /// Similar-song mix seeding Start Radio. `id` may be a song or artist id.
     func similarSongs(id: String, count: Int = 50) async -> [Song] {
         await fetchList(.similarSongs2(id: id, count: count))
